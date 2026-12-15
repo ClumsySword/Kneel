@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abb81d98adf831647ac2955bfa5d7dc3, type: 3}
+  m_Name: ShrineFX
+  m_EditorClassIdentifier: Assembly-CSharp::ShrineFX
+  ashMaterial: {fileID: 2100000, guid: a0510d470f8ff0845815e9be68b5f879, type: 2}
+  smokeMaterial: {fileID: 2100000, guid: da4017ca5a103a64fa0361ce4471d272, type: 2}
+  emberMaterial: {fileID: 2100000, guid: 0a45aef16a136b04eadf74c71edddffe, type: 2}
+  coalColor: {r: 1, g: 0.3, b: 0.1, a: 1}
+  coalIntensity: 0.35
+  coalRange: 1.1
+  hoverRadius: 2.4
+  noticeRadius: 14
+  ashRate: 30
+  cinderRate: 8
+  kindleHold: 1.3
+  restHold: 0.7
+  sparkFlight: 0.5
+  sparkArc: 1.1
+  catchTime: 1.8
+  catchFlare: 1.9
+  restFlare: 1.35
+  ringEmbers: 70
+  ringSpeed: 4.5

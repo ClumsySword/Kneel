@@ -51,10 +51,10 @@ namespace Kneel.EditorTools
             while (potions != null && potions.Count > 0 && potions.TryTake()) { }
             rest.Rest();
             yield return 0.2f;
-            Check("resting kneels him, heals him, refills his potions and saves the shrine", combat.IsKneeling && Mathf.Approximately(playerHealth.Current, playerHealth.Max) && (potions == null || potions.Count == potions.Capacity) && Kneel.Core.SaveFlags.Has(rest.flag),
+            Check("resting holds him at it (standing), heals him, refills his potions and saves the shrine", combat.IsRestricted && combat.IsKneeling == false && Mathf.Approximately(playerHealth.Current, playerHealth.Max) && (potions == null || potions.Count == potions.Capacity) && Kneel.Core.SaveFlags.Has(rest.flag),
                 combat.State + ", health " + playerHealth.Fraction.ToString("P0") + ", potions " + (potions != null ? potions.Count + "/" + potions.Capacity : "-") + ", flag " + Kneel.Core.SaveFlags.Has(rest.flag));
             Shot("ShrineC_Rest");
-            yield return (Func<bool>)(() => combat.IsKneeling == false);
+            yield return (Func<bool>)(() => combat.IsRestricted == false);
 
             // After a death, the reload puts him here (ShrineRest.Start does this on load once the flag is saved).
             PlaceAbsolute(new Vector3(54f, 9f, 380f), Vector3.forward);

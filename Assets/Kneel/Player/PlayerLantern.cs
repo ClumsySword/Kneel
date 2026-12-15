@@ -82,6 +82,25 @@ public class PlayerLantern : MonoBehaviour
 
     public PlayerLanternSettings Settings => settings;
 
+    // Where the flame is, in world space (a kindled shrine's spark leaves from here).
+    public Vector3 FlamePosition => transform.TransformPoint(lightOffsetOnLantern);
+
+    private float kindleStart = -999f;
+    private float kindleLength = 1f;
+
+    // Kindling a shrine (ShrineFire): the lantern swings out toward it and its flame flares, then gutters as the
+    // spark leaves.
+    public void Kindle(Vector3 toward, float seconds)
+    {
+        kindleStart = Time.time;
+        kindleLength = Mathf.Max(0.1f, seconds);
+        Vector3 push = Vector3.ProjectOnPlane(toward - bobPosition, Vector3.up);
+        if (simulating && push.sqrMagnitude > 0.0001f)
+        {
+            bobVelocity += push.normalized * 1.3f;
+        }
+    }
+
     private void Awake()
     {
         if (settings == null)
@@ -332,6 +351,13 @@ public class PlayerLantern : MonoBehaviour
             }
 
             flicker = Mathf.Max(0.05f, flicker);
+        }
+
+        float kindle = (Time.time - kindleStart) / kindleLength;
+        if (kindle >= 0f && kindle < 1f)
+        {
+            // Swells as he offers it, dips as the spark goes.
+            flicker *= kindle < 0.45f ? 1f + 1.4f * Mathf.Sin(Mathf.PI * kindle / 0.45f * 0.5f) : Mathf.Lerp(0.55f, 1f, (kindle - 0.45f) / 0.55f);
         }
 
         if (lanternLight != null)
