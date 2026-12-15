@@ -78,6 +78,7 @@ namespace Kneel.UI
         [SerializeField] private ConfirmDialog dialog;
         [SerializeField] private OptionsPanel options;
         [SerializeField] private ControlsPanel controls;
+        [SerializeField] private JournalPanel journal;
         [SerializeField] private TMP_Text locationLabel;
         [SerializeField] private TMP_Text playtimeLabel;
         [SerializeField] private KeyHintBar hints;
@@ -202,6 +203,7 @@ namespace Kneel.UI
             return new List<MenuEntry>
             {
                 new MenuEntry("Resume", Resume),
+                new MenuEntry("Journal", () => OpenPanel(journal), () => journal != null),
                 new MenuEntry("Options", () => OpenPanel(options)),
                 new MenuEntry("Controls", () => OpenPanel(controls)),
                 new MenuEntry("Quit to Main Menu", QuitToMainMenu),
@@ -263,8 +265,9 @@ namespace Kneel.UI
             if (mode == Mode.Closed)
             {
                 Playtime.Add(Time.unscaledDeltaTime);
-                // No pausing through a level transition (outro, loading screen, intro).
-                if (pausePressed && !SceneLoader.IsLoading && !playerDead && !LevelTransition.Active)
+                // No pausing through a level transition (outro, loading screen, intro), or with a found document up
+                // (Esc puts that away).
+                if (pausePressed && !SceneLoader.IsLoading && !playerDead && !LevelTransition.Active && !Kneel.Lore.LoreReader.IsOpen && Time.unscaledTime - Kneel.Lore.LoreReader.ClosedAt > 0.1f)
                 {
                     Open();
                 }
