@@ -122,6 +122,10 @@ namespace Kneel.EditorTools
                 }
 
                 Shot(id);
+                var body = (TMPro.TMP_Text)typeof(LoreDocumentView).GetField("body", Any).GetValue(Document(reader));
+                body.ForceMeshUpdate();
+                Check(id + ": fits its sheet, readable", body.isTextTruncated == false && body.fontSize >= 22f,
+                    "font " + body.fontSize.ToString("F1") + (body.isTextTruncated ? ", TRUNCATED" : ""));
                 reader.Close();
                 yield return 0.4f;
                 Check(id + ": and starts again", Time.timeScale == 1f && LoreReader.IsOpen == false, "timeScale " + Time.timeScale);
