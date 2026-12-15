@@ -317,14 +317,59 @@ public class PlayerCombatSettings : ScriptableObject
     // Hit sphere around the front of the shield.
     public float bashRadius = 0.55f;
 
-    public float bashDamage = 5f;
+    // No damage (owner, 2026-12-15): the bash opens a guard or a wind-up, the sword does the hurting.
+    public float bashDamage = 0f;
 
     // Light on its own; the bash's value is interrupting wind-ups (DamageInfo.interrupts).
     public float bashPoiseDamage = 25f;
 
     public float bashShake = 0.12f;
 
+    // After a bash lands on someone, further bashes on them only clang off for this long, so a bash can't be
+    // repeated into a stagger that never ends.
+    public float bashRepeatImmunity = 4f;
+
     public float BashDuration => bashWindup + bashThrust + bashRecover;
+
+    [Header("Stamina Info")]
+    // Only in a fight (CombatPresence): out of one, Kael runs, rolls and swings freely and it refills at once.
+    public float maxStamina = 100f;
+
+    // Refill per second, after staminaRegenDelay since the last spend (staminaEmptyDelay if it ran dry).
+    public float staminaRegenRate = 38f;
+
+    public float staminaRegenDelay = 0.55f;
+
+    public float staminaEmptyDelay = 1.2f;
+
+    // Holding the guard up slows the refill to this fraction (the ten-pager: a held guard costs stamina).
+    public float staminaBlockRegen = 0.35f;
+
+    // Once run dry he's winded until it's back to this much: no sprinting till then.
+    public float staminaWindedUntil = 30f;
+
+    public float staminaLight = 14f;
+
+    public float staminaHeavy = 26f;
+
+    public float staminaAir = 16f;
+
+    public float staminaBash = 24f;
+
+    public float staminaRoll = 20f;
+
+    // Per second while sprinting in a fight.
+    public float staminaSprint = 12f;
+
+    // A blocked hit costs its poise damage times this. A hit on a guard with nothing left breaks it.
+    public float staminaBlockHit = 0.8f;
+
+    // Diegetic tells: the lantern dims and gutters as stamina drops, and the raised shield sags when below half.
+    public float staminaLanternDim = 0.7f;
+
+    public float staminaGuardSag = 0.12f;
+
+    public float staminaGuardSagTilt = 14f;
 
     [Header("Potion Info")]
     // Health restored by one potion.

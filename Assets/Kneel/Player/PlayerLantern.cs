@@ -71,6 +71,8 @@ public class PlayerLantern : MonoBehaviour
     private Vector3[] capsuleEnds;
 
     private float flickerSeed;
+    private PlayerStamina stamina;
+    private PlayerCombatSettings combatSettings;
 
     // The light's local position on the lantern, and its smoothed offset from the hook (in the body's space,
     // so turning carries the light round instead of it cutting through the body to catch up).
@@ -309,6 +311,28 @@ public class PlayerLantern : MonoBehaviour
     {
         float noise = Mathf.PerlinNoise(Time.time * settings.flickerSpeed, flickerSeed) * 2f - 1f;
         float flicker = 1f + noise * settings.flickerAmount;
+
+        // Stamina (in a fight): the flame shrinks and gutters as he tires, and sputters when he's too spent to act.
+        if (stamina == null)
+        {
+            stamina = GetComponentInParent<PlayerStamina>();
+            combatSettings = stamina != null ? stamina.GetComponent<PlayerCombat>()?.Settings : null;
+        }
+
+        if (stamina != null && combatSettings != null)
+        {
+            float strain = stamina.Strain;
+            float gutter = Mathf.PerlinNoise(Time.time * settings.flickerSpeed * 2.7f, flickerSeed + 31f) * 2f - 1f;
+            flicker *= 1f - combatSettings.staminaLanternDim * strain * strain;
+            flicker *= 1f + gutter * 0.35f * strain;
+            float sputter = (Time.time - stamina.LastRefusedTime) / 0.35f;
+            if (sputter >= 0f && sputter < 1f)
+            {
+                flicker *= Mathf.Lerp(0.15f, 1f, sputter * sputter);
+            }
+
+            flicker = Mathf.Max(0.05f, flicker);
+        }
 
         if (lanternLight != null)
         {

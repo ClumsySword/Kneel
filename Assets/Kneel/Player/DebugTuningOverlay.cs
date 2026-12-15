@@ -610,6 +610,23 @@ public class DebugTuningOverlay : MonoBehaviour
             s.bashRadius = Slider("Bash radius", s.bashRadius, 0.2f, 1f);
             s.bashDamage = Slider("Bash damage", s.bashDamage, 0f, 30f);
             s.bashPoiseDamage = Slider("Bash poise dmg", s.bashPoiseDamage, 0f, 100f);
+            s.bashRepeatImmunity = Slider("Bash repeat immunity", s.bashRepeatImmunity, 0f, 8f);
+
+            s.maxStamina = Slider("Stamina max", s.maxStamina, 20f, 200f);
+            s.staminaRegenRate = Slider("Stamina regen /s", s.staminaRegenRate, 5f, 120f);
+            s.staminaRegenDelay = Slider("Stamina regen delay", s.staminaRegenDelay, 0f, 2f);
+            s.staminaEmptyDelay = Slider("Stamina empty delay", s.staminaEmptyDelay, 0f, 3f);
+            s.staminaBlockRegen = Slider("Stamina regen guarding", s.staminaBlockRegen, 0f, 1f);
+            s.staminaWindedUntil = Slider("Winded until", s.staminaWindedUntil, 0f, 100f);
+            s.staminaLight = Slider("Stamina: light", s.staminaLight, 0f, 50f);
+            s.staminaHeavy = Slider("Stamina: heavy", s.staminaHeavy, 0f, 60f);
+            s.staminaAir = Slider("Stamina: air", s.staminaAir, 0f, 50f);
+            s.staminaBash = Slider("Stamina: bash", s.staminaBash, 0f, 60f);
+            s.staminaRoll = Slider("Stamina: roll", s.staminaRoll, 0f, 60f);
+            s.staminaSprint = Slider("Stamina: sprint /s", s.staminaSprint, 0f, 40f);
+            s.staminaBlockHit = Slider("Stamina: blocked hit x", s.staminaBlockHit, 0f, 2f);
+            s.staminaLanternDim = Slider("Stamina lantern dim", s.staminaLanternDim, 0f, 1f);
+            s.staminaGuardSag = Slider("Stamina guard sag", s.staminaGuardSag, 0f, 0.3f);
 
             s.potionHeal = Slider("Potion heal", s.potionHeal, 0f, 100f);
             s.drinkSpeed = Slider("Drink speed", s.drinkSpeed, 0.5f, 3f);

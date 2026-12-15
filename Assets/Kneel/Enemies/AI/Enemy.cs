@@ -115,6 +115,10 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
         InitializePatrolPoints();
     }
 
+    protected virtual void OnEnable() => CombatPresence.Register(this);
+
+    protected virtual void OnDisable() => CombatPresence.Unregister(this);
+
     protected virtual void Update()
     {
         poise.Tick(Time.deltaTime);

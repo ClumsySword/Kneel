@@ -75,6 +75,8 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
     private bool bashLunged = false;
     private readonly System.Collections.Generic.HashSet<IDamageable> bashed = new System.Collections.Generic.HashSet<IDamageable>();
     private readonly Collider[] bashBuffer = new Collider[16];
+    // When each target last took a bash (bashRepeatImmunity).
+    private readonly System.Collections.Generic.Dictionary<IDamageable, float> lastBashed = new System.Collections.Generic.Dictionary<IDamageable, float>();
     private int enemyMask;
 
     // The Ash ability being cast (PlayerAsh), while Casting.
@@ -263,9 +265,30 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
         potions = GetComponent<PlayerPotions>();
         ash = GetComponent<PlayerAsh>();
         health = GetComponent<Health>();
+        Stamina = GetComponent<PlayerStamina>();
+        if (Stamina == null)
+        {
+            Stamina = gameObject.AddComponent<PlayerStamina>();
+        }
+
+        Stamina.Init(settings, this, movement);
 
         SyncPoiseSettings();
         Poise.Reset();
+    }
+
+    // Stamina (in a fight only). See PlayerStamina.
+    public PlayerStamina Stamina { get; private set; }
+
+    // What a swing costs: the heavy, the air attack, or a light.
+    private float StaminaCost(AttackDefinition attack)
+    {
+        if (attack == settings.heavyAttack)
+        {
+            return settings.staminaHeavy;
+        }
+
+        return attack == settings.airAttack ? settings.staminaAir : settings.staminaLight;
     }
 
     private void Start()
@@ -378,16 +401,22 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
             // Checks the button, not IsBlocking, so release-block-and-swing works on the same frame.
             if (movement.IsGrounded == false)
             {
-                StartAirAttack();
+                if (Stamina.TrySpend(settings.staminaAir))
+                {
+                    StartAirAttack();
+                }
             }
-            else
+            else if (Stamina.TrySpend(settings.staminaLight))
             {
                 StartAttack(settings.attacks[0], 0);
             }
         }
         else if (State == CombatState.Armed && blockHeld == true)
         {
-            StartBash();
+            if (Stamina.TrySpend(settings.staminaBash))
+            {
+                StartBash();
+            }
         }
         else if (State == CombatState.Attacking)
         {
@@ -425,6 +454,11 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
     private void StartHeavyAttack()
     {
         heavyRequestTime = -999f;
+
+        if (Stamina.TrySpend(movement.IsGrounded ? settings.staminaHeavy : settings.staminaAir) == false)
+        {
+            return;
+        }
 
         if (movement.IsGrounded == false)
         {
@@ -673,10 +707,16 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
 
         if (attackQueued == true && comboStep >= 0 && clipTime >= attack.comboWindow)
         {
-            equipment.SwordHitbox.End();
             int next = (comboStep + 1) % settings.attacks.Length;
-            StartAttack(settings.attacks[next], next);
-            return;
+            if (Stamina.TrySpend(StaminaCost(settings.attacks[next])))
+            {
+                equipment.SwordHitbox.End();
+                StartAttack(settings.attacks[next], next);
+                return;
+            }
+
+            // Too tired to carry the combo on: this swing just finishes.
+            attackQueued = false;
         }
 
         if (clipTime >= attack.recoveryEnd)
@@ -763,6 +803,8 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
         {
             return;
         }
+
+        CombatPresence.NoteBlow();
 
         bool critical = target is IStaggerable staggerable && staggerable.IsStaggered;
         float multiplier = critical ? settings.criticalMultiplier : 1f;
@@ -1000,6 +1042,18 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
             direction.y = 0f;
             Vector3 point = bashBuffer[i].ClosestPoint(center);
 
+            // Bashed a moment ago: this one only clangs off (no damage, no interrupt), so bashes can't be chained
+            // into a stagger that never ends.
+            if (lastBashed.TryGetValue(target, out float bashedAt) && Time.time - bashedAt < settings.bashRepeatImmunity)
+            {
+                HitSpark.Spawn(point, direction, new Color(0.6f, 0.6f, 0.65f), 6);
+                Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.HitShield, point, 0.8f);
+                Shake(settings.bashShake * 0.4f);
+                continue;
+            }
+
+            lastBashed[target] = Time.time;
+            CombatPresence.NoteBlow();
             target.TakeHit(new DamageInfo
             {
                 amount = settings.bashDamage,
@@ -1034,7 +1088,10 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
         }
 
         dodgeRequestTime = -999f;
-        StartDodge();
+        if (Stamina.TrySpend(settings.staminaRoll))
+        {
+            StartDodge();
+        }
     }
 
     private void StartDodge()
@@ -1103,7 +1160,10 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
             if (State == CombatState.Armed && Time.time - attackRequestTime <= settings.comboBufferTime + settings.dodgeDuration)
             {
                 attackRequestTime = -999f;
-                StartAttack(settings.attacks[0], 0);
+                if (Stamina.TrySpend(settings.staminaLight))
+                {
+                    StartAttack(settings.attacks[0], 0);
+                }
             }
         }
     }
@@ -1213,8 +1273,13 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
 
         if (fromFront == true && IsBlocking == true && info.unblockable == false)
         {
-            // The shield soaks most of the poise damage too; what gets through can still break the guard.
-            if (Poise.ApplyDamage(info.poiseDamage * settings.blockPoiseMultiplier) == true)
+            // The shield soaks most of the poise damage too; what gets through can still break the guard. So does a
+            // blow on a guard with no stamina behind it.
+            bool exhausted = Stamina.Empty;
+            bool guardBroken = Poise.ApplyDamage(info.poiseDamage * settings.blockPoiseMultiplier);
+            Stamina.Drain(info.poiseDamage * settings.staminaBlockHit);
+            CombatPresence.NoteBlow();
+            if (guardBroken == true || exhausted == true)
             {
                 health.ApplyDamage(info.amount);
                 Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.GuardBreak, ShieldPoint());
@@ -1240,6 +1305,7 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
 
         bool poiseBroken = Poise.ApplyDamage(info.poiseDamage);
         health.ApplyDamage(info.amount);
+        CombatPresence.NoteBlow();
         Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.HitFlesh, transform.position + Vector3.up * 1.2f, Mathf.Clamp(0.7f + 0.3f * weight, 0.6f, 1.2f));
         if (IsDead == false)
         {
@@ -1347,7 +1413,8 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
         movement.forcedVelocity = shoveVelocity.normalized * (step / Time.deltaTime);
     }
 
-    private bool IsInCommittedAction => State == CombatState.Attacking
+    // A swing, bash, drink, draw, sheathe, roll or cast under way (stamina doesn't refill through one).
+    public bool IsInCommittedAction => State == CombatState.Attacking
         || State == CombatState.Bashing
         || State == CombatState.Drinking
         || State == CombatState.Drawing
@@ -1788,6 +1855,12 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
             moveMultiplier *= RestrictedSpeed;
             sprintBlocked = true;
             jumpBlocked = true;
+        }
+
+        // Winded in a fight: no sprint until he's got his breath back.
+        if (Stamina.Winded == true || Stamina.Empty == true)
+        {
+            sprintBlocked = true;
         }
 
         movement.moveSpeedMultiplier = moveMultiplier;
