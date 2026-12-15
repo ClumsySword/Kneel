@@ -15,8 +15,8 @@ using UnityEngine.UI;
 namespace Kneel.EditorTools
 {
     // A watched run of the 2026-12-15 brief, end to end, with a caption over the Game view saying what's on
-    // screen: the roster per level, combat stamina, the shield bash, the Footman's parry, enemies taking turns (four
-    // Footmen, a Brute with two Footmen, two Archers), a cold shrine kindled, then the lore: every document in the
+    // screen: the roster per level, combat stamina, the shield bash, the Footman's parry, crowds (three and five
+    // Footmen, a Brute with two Footmen, two Archers: fighters keep fighting, the extra ones circle), a cold shrine kindled, then the lore: every document in the
     // reader (LoreHold seconds each), the pause menu's Journal, and the level's own fragments read where they lie.
     // Each part is the real playtest (CombatPlaytest, ShrinePlaytest, LorePlaytest), driving the real input
     // handlers; the level reloads between parts so each starts clean. Silent, and the save is never written.
@@ -82,14 +82,14 @@ namespace Kneel.EditorTools
             yield return Section("THE ASHEN FOOTMAN PARRIES EVERYTHING", "From every side, every blow",
                 "Openings: his wind-up, a bash that staggers him (then hits are critical), or Ash (the burning blade, Ashfall).",
                 0f, () => Combat("parry"), CombatPlaytest.ResultPath);
-            yield return Section("ENEMIES TAKE TURNS", "Four Footmen: two fight, two wait",
-                "The rest hold a ring round Kael, spread out, and step in when one is done (longest waiting first).",
+            yield return Section("CROWDS", "Three Footmen all fight; then five, and two circle",
+                "Once an enemy has decided to fight, it keeps fighting. Only past three on Kael do the rest circle, facing him, until one falls.",
                 0f, () => Combat("group"), CombatPlaytest.ResultPath);
-            yield return Section("ENEMIES TAKE TURNS", "A Brute and two Footmen",
-                "The Brute counts double: while he fights, the Footmen hold back.",
+            yield return Section("CROWDS", "A Brute and two Footmen: the one without room circles",
+                "Three on Kael is the limit (a Brute counts as two). The rest walk a ring round him, facing him, and step in when one falls.",
                 0f, () => Combat("brute"), CombatPlaytest.ResultPath);
-            yield return Section("ENEMIES TAKE TURNS", "Two Archers",
-                "One shoots at a time; the other keeps his distance.",
+            yield return Section("CROWDS", "Two Archers",
+                "Both shoot; archers keep their distance.",
                 0f, () => Combat("archers"), CombatPlaytest.ResultPath);
 
             yield return Section("SHRINES", "Cold until Kael kindles them from his lantern",

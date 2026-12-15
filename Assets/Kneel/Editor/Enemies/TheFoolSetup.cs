@@ -101,6 +101,8 @@ namespace Kneel.EditorTools
         private const float RunClipSpeed = 3.74f;
 
         // Fast on purpose: he outruns a sprinting player (4.57 m/s). The run plays at 1.34x, a short-legged scurry.
+        // Circling plays the player's walks at their own pace: he's quick on his feet.
+        private const float CircleClipSpeed = 1f;
         private const float PatrolSpeed = 1.2f;
         private const float ChaseSpeed = 5f;
 
@@ -157,10 +159,12 @@ namespace Kneel.EditorTools
             EnemyRig.RemoveBlendTrees(controller);
             var patrol = EnemyRig.SpeedTree(controller, "Patrol", "Speed", (idle, 0f), (walk, PatrolSpeed));
             var chase = EnemyRig.SpeedTree(controller, "Chase", "Speed", (idle, 0f), (run, ChaseSpeed));
+            var circle = EnemyRig.CircleTree(controller, idle, EnemyRig.BodyScale(Prefab), CircleClipSpeed);
 
             var states = new List<EnemyRig.State>
             {
                 new EnemyRig.State { name = "Idle", motion = idle, exitBlend = 0.2f },
+                new EnemyRig.State { name = "Circle", motion = circle.tree, speed = CircleClipSpeed, exitBlend = 0.2f },
                 new EnemyRig.State { name = "Walk", parameter = "Move", motion = patrol, speed = PatrolSpeed / WalkClipSpeed, exitBlend = 0.2f },
                 new EnemyRig.State { name = "Notice", motion = notice, speed = NoticeSpeed, exitBlend = 0.15f },
                 new EnemyRig.State { name = "Chase", motion = chase, speed = ChaseSpeed / RunClipSpeed, exitBlend = 0.15f },
@@ -193,6 +197,8 @@ namespace Kneel.EditorTools
                 EditorUtility.SetDirty(asset);
                 AssetDatabase.SaveAssetIfDirty(asset);
             }
+
+            EnemyRig.SetCircleSpeed(Prefab, circle.sideSpeed * 0.9f);
         }
 
         [MenuItem("Kneel/Enemies/The Fool/Equip Greatsword")]

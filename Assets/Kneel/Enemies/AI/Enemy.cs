@@ -48,15 +48,18 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     public float turnSpeed;
 
     [Header("Engagement")]
-    // Share of EngagementDirector's budget this enemy takes while it has a turn to fight (a Footman 1, the Brute and the
-    // Fool 2). Without a turn a melee enemy waits in HoldState.
+    // Share of EngagementDirector's budget this enemy takes while it fights Kael (a Footman 1, the Brute and the Fool
+    // 2). Without one a melee enemy circles in HoldState.
     public float engageWeight = 1f;
 
-    // Archers: turns to shoot come from the ranged budget, and they never hold on the ring.
+    // Archers: shares come from the ranged budget, and they never circle.
     public bool rangedEngagement = false;
 
-    // How far from Kael it waits for its turn.
+    // How far from Kael it circles while it waits for a share of the fight.
     public float holdRadius = 4.5f;
+
+    // How fast it walks round the ring (m/s).
+    public float circleSpeed = 1.1f;
 
     public HoldState holdState { get; private set; }
 
@@ -99,10 +102,10 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     protected virtual void Awake()
     {
         stateMachine = new EnemyStateMachine();
-        holdState = new HoldState(this, stateMachine, "Move");
-
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponent<Animator>();
+        bool strafes = HasParameter(anim, "Circle");
+        holdState = new HoldState(this, stateMachine, strafes ? "Circle" : "Move", strafes);
         health = GetComponent<Health>();
         health.OnDepleted += OnHealthDepleted;
         health.OnDamaged += _ => Kneel.Audio.EnemyAudio.Hurt(this);
@@ -110,7 +113,7 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
         health.OnDamaged += _ =>
         {
             if (stateMachine.currentState == holdState)
-                EngagementDirector.ForceTurn(this, true);
+                EngagementDirector.ForceTurn(this);
         };
         lastStepPosition = transform.position;
         poise.Reset();
@@ -296,6 +299,19 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
         );
 
         return Quaternion.Euler(currentEulerAngles.x, yRotation, currentEulerAngles.z);
+    }
+
+    private static bool HasParameter(Animator animator, string name)
+    {
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return false;
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        {
+            if (parameter.name == name)
+                return true;
+        }
+
+        return false;
     }
 
     public bool IsFacing(Vector3 target)

@@ -282,13 +282,28 @@ namespace Kneel.EditorTools
             }
 
             yield return 0.5f;
+            bool archers = group.All(e => e.rangedEngagement);
+            float budget = archers ? EngagementDirector.RangedBudget : EngagementDirector.MeleeBudget;
+            bool crowd = group.Sum(e => e.engageWeight) > budget + 0.01f;
             int maxAttacking = 0;
             float maxWeight = 0f;
             float maxBudgetUsed = 0f;
             var attackers = new HashSet<Enemy>();
+            var holding = new HashSet<Enemy>();
+            var lastHeld = new HashSet<Enemy>();
+            int dropped = 0;
             var holdDistances = new List<float>();
-            int bruteAlongsideFootman = 0;
+            var holdFacing = new List<float>();
+            var holdTravel = new Dictionary<Enemy, float>();
+            var holdBearing = new Dictionary<Enemy, float>();
+            int holdFrames = 0;
+            Enemy felled = null;
+            float felledAt = 0f, steppedInAfter = -1f;
+            float start = Now;
             float until = Now + seconds;
+            float nextShot = Now + 2f;
+            int shotCount = 0;
+            groupIndex++;
             while (Now < until)
             {
                 Enemy nearest = group.Where(e => e != null && e.isActiveAndEnabled).OrderBy(e => (e.transform.position - playerRoot.position).sqrMagnitude).FirstOrDefault();
@@ -299,52 +314,104 @@ namespace Kneel.EditorTools
 
                 int attacking = 0;
                 float weight = 0f;
-                bool brute = false, footmanSwinging = false;
+                var held = new HashSet<Enemy>();
                 foreach (Enemy enemy in group)
                 {
+                    if (enemy == null || enemy.isActiveAndEnabled == false || enemy.stateMachine.currentState == null)
+                    {
+                        continue;
+                    }
+
+                    if (EngagementDirector.HasTurn(enemy))
+                    {
+                        held.Add(enemy);
+                    }
+
                     EnemyState state = enemy.stateMachine.currentState;
-                    string name = state != null ? state.GetType().Name : "";
+                    string name = state.GetType().Name;
                     if (name.StartsWith("AttackState"))
                     {
                         attacking++;
                         weight += enemy.engageWeight;
                         attackers.Add(enemy);
-                        brute |= enemy is BlightedBrute;
-                        footmanSwinging |= enemy is AshenFootman;
                     }
                     else if (state is HoldState)
                     {
+                        holdFrames++;
+                        holding.Add(enemy);
                         Vector3 d = enemy.transform.position - playerRoot.position;
                         d.y = 0f;
                         holdDistances.Add(d.magnitude);
+                        holdFacing.Add(Vector3.Angle(enemy.transform.forward, -d));
+                        float bearing = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                        if (holdBearing.TryGetValue(enemy, out float before))
+                        {
+                            holdTravel[enemy] = (holdTravel.TryGetValue(enemy, out float t) ? t : 0f) + Mathf.Abs(Mathf.DeltaAngle(before, bearing));
+                        }
+
+                        holdBearing[enemy] = bearing;
                     }
                 }
 
-                if (brute && footmanSwinging)
+                // A fighter that lost its share while still alive and hunting stepped out of the fight.
+                foreach (Enemy enemy in lastHeld)
                 {
-                    bruteAlongsideFootman++;
+                    if (held.Contains(enemy) == false && enemy != null && enemy != felled && enemy.isActiveAndEnabled && CombatPresence.IsHunting(enemy))
+                    {
+                        dropped++;
+                    }
+                }
+
+                lastHeld = held;
+
+                // Halfway, one fighter falls: a circler should take its place.
+                if (crowd && felled == null && Now - start > seconds * 0.5f)
+                {
+                    felled = group.FirstOrDefault(e => e != null && EngagementDirector.HasTurn(e) && e.engageWeight <= 1f);
+                    if (felled != null)
+                    {
+                        felledAt = Now;
+                        felled.gameObject.SetActive(false);
+                    }
+                }
+
+                if (felled != null && steppedInAfter < 0f && holding.Any(e => e != null && e.isActiveAndEnabled && EngagementDirector.HasTurn(e)))
+                {
+                    steppedInAfter = Now - felledAt;
+                }
+
+                // A look at the crowd every 2.5 s (Temp/Group_<n>_<k>.png).
+                if (Now >= nextShot)
+                {
+                    nextShot = Now + 2.5f;
+                    ScreenCapture.CaptureScreenshot("Temp/Group_" + groupIndex + "_" + shotCount++ + ".png");
                 }
 
                 maxAttacking = Mathf.Max(maxAttacking, attacking);
                 maxWeight = Mathf.Max(maxWeight, weight);
-                bool ranged = group.Count > 0 && group[0].rangedEngagement;
-                maxBudgetUsed = Mathf.Max(maxBudgetUsed, EngagementDirector.Used(ranged));
+                maxBudgetUsed = Mathf.Max(maxBudgetUsed, EngagementDirector.Used(archers));
                 yield return null;
             }
 
-            bool archers = group.All(e => e.rangedEngagement);
-            float budget = archers ? EngagementDirector.RangedBudget : EngagementDirector.MeleeBudget;
-            Check("never more than the budget swinging at once", maxWeight <= budget + 0.01f, "most at once " + maxAttacking + " (weight " + maxWeight + ", turns held " + maxBudgetUsed + ", budget " + budget + ")");
-            Check("everyone gets a turn", attackers.Count == group.Count, attackers.Count + " of " + group.Count + " attacked in " + seconds + " s");
-            if (archers == false)
+            Check("never more fighting than the budget", maxBudgetUsed <= budget + 1.01f && maxWeight <= budget + 1.01f,
+                "most swinging at once " + maxAttacking + " (weight " + maxWeight + "), shares held " + maxBudgetUsed + ", budget " + budget + " (+1 for a forced one)");
+            Check("a fighter keeps fighting (nobody steps out)", dropped == 0, dropped + " shares given up by enemies still alive and hunting");
+            if (crowd == false)
+            {
+                Check("with room for all, nobody circles", holdFrames == 0 && attackers.Count == group.Count,
+                    holdFrames + " frames circling; " + attackers.Count + " of " + group.Count + " attacked");
+            }
+            else if (archers == false)
             {
                 float mean = holdDistances.Count > 0 ? holdDistances.Average() : 0f;
-                Check("the rest wait back on the ring", holdDistances.Count > 0 && mean > 3.2f, "mean " + mean.ToString("F1") + " m over " + holdDistances.Count + " samples, closest " + (holdDistances.Count > 0 ? holdDistances.Min().ToString("F1") : "-"));
-            }
-
-            if (group.Any(e => e is BlightedBrute))
-            {
-                Check("the Brute fights alone", bruteAlongsideFootman == 0, bruteAlongsideFootman + " frames with the Brute and a Footman both swinging");
+                float facing = holdFacing.Count > 0 ? holdFacing.Average() : 180f;
+                float travel = holdTravel.Count > 0 ? holdTravel.Values.Max() : 0f;
+                Check("the extra ones circle back on the ring", holding.Count > 0 && mean > 3.2f,
+                    holding.Count + " circled; mean " + mean.ToString("F1") + " m over " + holdDistances.Count + " samples, closest " + (holdDistances.Count > 0 ? holdDistances.Min().ToString("F1") : "-"));
+                Check("facing Kael as they go round", facing < 25f && travel > 45f,
+                    "mean " + facing.ToString("F0") + " deg off him; most travel round him " + travel.ToString("F0") + " deg");
+                Check("a circler steps in when a fighter falls", felled != null && steppedInAfter >= 0f && steppedInAfter < 3f,
+                    felled == null ? "nobody felled" : "after " + (steppedInAfter < 0f ? "never" : steppedInAfter.ToString("F1") + " s"));
             }
 
             foreach (Enemy enemy in group)
@@ -362,5 +429,6 @@ namespace Kneel.EditorTools
         }
 
         private static readonly HashSet<Enemy> spawned = new HashSet<Enemy>();
+        private static int groupIndex;
     }
 }

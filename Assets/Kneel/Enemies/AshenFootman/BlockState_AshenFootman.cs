@@ -39,7 +39,7 @@ public class BlockState_AshenFootman : EnemyState
             if (ashenFootman.RiposteDue && ashenFootman.PlayerInAttackRange() && ashenFootman.CanStartAttack)
             {
                 ashenFootman.RiposteDue = false;
-                EngagementDirector.ForceTurn(ashenFootman, true);
+                EngagementDirector.ForceTurn(ashenFootman);
                 stateMachine.ChangeState(ashenFootman.NextAttack());
                 return;
             }

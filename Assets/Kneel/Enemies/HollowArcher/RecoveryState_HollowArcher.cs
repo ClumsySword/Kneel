@@ -18,9 +18,6 @@ public class RecoveryState_HollowArcher : EnemyState
     {
         base.Enter();
 
-        // A swing done: someone waiting may get the next turn (EngagementDirector).
-        EngagementDirector.TurnDone(enemyBase);
-
         HollowArcher.agent.isStopped = true;
         HollowArcher.agent.velocity = Vector3.zero;
     }

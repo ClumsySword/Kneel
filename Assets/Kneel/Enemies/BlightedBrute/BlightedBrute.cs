@@ -142,7 +142,7 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
         // The body clips are a bare-handed creature's: the arms carry the cleavers while he stands, walks or gets his
         // breath back.
         EnemyState state = stateMachine.currentState;
-        anim.SetBool(HoldId, state == idleState || state == moveState || state == chaseState || state == recoveryState);
+        anim.SetBool(HoldId, state == idleState || state == moveState || state == chaseState || state == recoveryState || state == holdState);
         UpdateSpeedParameter();
     }
 

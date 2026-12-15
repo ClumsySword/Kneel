@@ -1,40 +1,60 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-// Waiting for a turn (EngagementDirector): a melee enemy that hasn't got one keeps a ring holdRadius round Kael,
-// spread from the others waiting, and stands facing him on it. Too far out or too close in, it walks to its place
-// (facing where it walks, on its own Move tree, so the feet don't slide), then turns to watch him again. It comes in
-// as soon as it's given a turn, and jumps the queue (ForceTurn) when Kael walks right up to it, hits it, or drinks a
-// potion near it. If Kael leaves its aggression range it goes back to the type's idle.
+// Circling (EngagementDirector): a melee enemy that can't get a share of the fight because enough are already on Kael
+// keeps a ring about holdRadius round him and walks it sideways, always facing him, the way crowds hold back in Elden
+// Ring or Phantom Blade Zero. It drifts a little in and out, stops now and then to watch, and turns back when its way
+// round is blocked by another enemy or the edge of the NavMesh. Too far out, it walks in to the ring; too close, it
+// backs off. It steps in as soon as a share frees up, and at once (ForceTurn) when Kael walks right up to it, hits it,
+// or drinks a potion near it. If Kael leaves its aggression range it goes back to the type's idle.
 //
-// Shared by every melee type: the animator bool is the type's Move (all four controllers have a Speed tree there).
+// The animator bool is the type's Circle (a 2D tree of directional walks fed CircleX / CircleZ, the agent's local
+// velocity in m/s; EnemyRig.CircleTree). A controller without one falls back to its Move tree, facing where it walks.
 public class HoldState : EnemyState
 {
-    // How close Kael has to come before a waiter stops waiting.
-    private const float CorneredMargin = 0.4f;
+    private static readonly int CircleXId = Animator.StringToHash("CircleX");
+    private static readonly int CircleZId = Animator.StringToHash("CircleZ");
 
-    // Bearings closer than this to another waiter's push apart.
-    private const float SpreadAngle = 40f;
+    // How close Kael has to come before a circler stops circling.
+    private const float CorneredMargin = 0.4f;
 
     // Drinking within this distance draws it in.
     private const float PotionPunishRange = 7f;
 
-    private Vector3 holdPoint;
-    private bool hasPoint;
-    private float nextReplan;
+    // Another enemy within this bearing ahead, at about the same distance from Kael, turns it round.
+    private const float CrowdAngle = 32f;
 
-    public HoldState(Enemy enemyBase, EnemyStateMachine stateMachine, string animBoolName)
+    // How far ahead along the ring it aims each step (m).
+    private const float Lookahead = 1.4f;
+
+    // Beyond the ring by this much it walks in at its chase speed, facing its path.
+    private const float FarMargin = 4f;
+
+    private readonly bool strafes;
+    private float direction = 1f;
+    private float nextTurnAround;
+    private float pauseUntil;
+    private float nextPause;
+    private float driftPhase;
+    private float lastTurnAround;
+
+    public HoldState(Enemy enemyBase, EnemyStateMachine stateMachine, string animBoolName, bool strafes)
         : base(enemyBase, stateMachine, animBoolName)
     {
+        this.strafes = strafes;
     }
 
     public override void Enter()
     {
         base.Enter();
-        enemyBase.agent.speed = enemyBase.moveSpeed > 0f ? enemyBase.moveSpeed : 1.2f;
-        enemyBase.agent.isStopped = true;
-        hasPoint = false;
-        nextReplan = 0f;
+        enemyBase.agent.updateRotation = false;
+        enemyBase.agent.isStopped = false;
+        direction = QuieterSide();
+        nextTurnAround = Time.time + Random.Range(2.5f, 5f);
+        nextPause = Time.time + Random.Range(1.5f, 4f);
+        pauseUntil = 0f;
+        lastTurnAround = -10f;
+        driftPhase = Random.Range(0f, Mathf.PI * 2f);
     }
 
     public override void Update()
@@ -49,9 +69,10 @@ public class HoldState : EnemyState
             return;
         }
 
-        Vector3 toPlayer = enemyBase.player.position - enemyBase.transform.position;
-        toPlayer.y = 0f;
-        float distance = toPlayer.magnitude;
+        Vector3 player = enemyBase.player.position;
+        Vector3 away = enemyBase.transform.position - player;
+        away.y = 0f;
+        float distance = away.magnitude;
 
         if (distance < enemyBase.attackRange + CorneredMargin || PlayerDrinkingNear(distance))
         {
@@ -64,35 +85,160 @@ public class HoldState : EnemyState
             return;
         }
 
-        if (Time.time >= nextReplan)
+        if (away.sqrMagnitude < 0.01f)
         {
-            nextReplan = Time.time + 0.4f;
-            hasPoint = PlanHoldPoint(out holdPoint);
-            if (hasPoint && enemyBase.agent.isOnNavMesh)
+            away = -enemyBase.player.forward;
+        }
+
+        float radius = enemyBase.holdRadius + 0.6f * Mathf.Sin(Time.time * 0.7f + driftPhase);
+        bool far = distance > radius + FarMargin;
+        Vector3 goal;
+        if (far)
+        {
+            // Walk in to the ring first.
+            goal = player + away.normalized * radius;
+            enemyBase.agent.speed = enemyBase.chaseSpeed;
+        }
+        else
+        {
+            UpdateDirection(away, distance);
+            enemyBase.agent.speed = enemyBase.circleSpeed;
+            bool paused = Time.time < pauseUntil;
+            if (paused == false && Time.time >= nextPause)
             {
-                enemyBase.agent.destination = holdPoint;
+                pauseUntil = Time.time + Random.Range(0.6f, 1.4f);
+                nextPause = pauseUntil + Random.Range(2.5f, 5f);
+                paused = true;
+            }
+
+            // Round the ring from where it is, at the drifting radius.
+            float step = paused ? 0f : direction * Lookahead / Mathf.Max(radius, 1f) * Mathf.Rad2Deg;
+            Vector3 along = Quaternion.Euler(0f, step, 0f) * away.normalized;
+            goal = player + along * radius;
+            if (paused && Mathf.Abs(distance - radius) < 0.5f)
+            {
+                goal = enemyBase.transform.position;
             }
         }
 
-        Vector3 toPoint = holdPoint - enemyBase.transform.position;
-        toPoint.y = 0f;
-        bool walking = hasPoint && toPoint.magnitude > 0.9f;
-        if (walking)
+        var filter = new NavMeshQueryFilter { agentTypeID = enemyBase.agent.agentTypeID, areaMask = enemyBase.agent.areaMask };
+        if (enemyBase.agent.isOnNavMesh && NavMesh.SamplePosition(goal, out NavMeshHit hit, 1.5f, filter))
         {
             enemyBase.agent.isStopped = false;
-            enemyBase.transform.rotation = enemyBase.FaceTarget(GetNextPathPoint());
-            return;
+            enemyBase.agent.destination = hit.position;
+        }
+        else
+        {
+            // Off the NavMesh that way: go round the other way.
+            enemyBase.agent.isStopped = true;
+            TurnAround();
         }
 
-        enemyBase.agent.isStopped = true;
-        enemyBase.agent.velocity = Vector3.zero;
-        enemyBase.transform.rotation = enemyBase.FaceTarget(enemyBase.player.position);
+        if (strafes == false || far)
+        {
+            Vector3 heading = enemyBase.agent.velocity.sqrMagnitude > 0.04f ? enemyBase.transform.position + enemyBase.agent.velocity : player;
+            enemyBase.transform.rotation = enemyBase.FaceTarget(strafes ? GetNextPathPoint() : heading);
+        }
+        else
+        {
+            enemyBase.transform.rotation = enemyBase.FaceTarget(player);
+        }
+
+        if (strafes)
+        {
+            Vector3 local = enemyBase.transform.InverseTransformDirection(enemyBase.agent.velocity);
+            enemyBase.anim.SetFloat(CircleXId, local.x, 0.15f, Time.deltaTime);
+            enemyBase.anim.SetFloat(CircleZId, local.z, 0.15f, Time.deltaTime);
+        }
     }
 
     public override void Exit()
     {
         base.Exit();
+        enemyBase.agent.updateRotation = true;
         enemyBase.agent.speed = enemyBase.chaseSpeed;
+        if (strafes)
+        {
+            enemyBase.anim.SetFloat(CircleXId, 0f);
+            enemyBase.anim.SetFloat(CircleZId, 0f);
+        }
+    }
+
+    // Turns round now and then, and when another enemy is in the way ahead on the ring.
+    private void UpdateDirection(Vector3 away, float distance)
+    {
+        if (Time.time >= nextTurnAround)
+        {
+            TurnAround();
+            return;
+        }
+
+        float bearing = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+        foreach (Enemy other in CombatPresence.Enemies)
+        {
+            if (other == null || other == enemyBase || CombatPresence.IsHunting(other) == false)
+            {
+                continue;
+            }
+
+            Vector3 theirs = other.transform.position - enemyBase.player.position;
+            theirs.y = 0f;
+            if (Mathf.Abs(theirs.magnitude - distance) > 2.5f)
+            {
+                continue;
+            }
+
+            // Ahead of it, going this way round (clockwise is a positive angle seen from above).
+            float delta = Mathf.DeltaAngle(bearing, Mathf.Atan2(theirs.x, theirs.z) * Mathf.Rad2Deg);
+            if (delta * direction > 0f && Mathf.Abs(delta) < CrowdAngle)
+            {
+                TurnAround();
+                return;
+            }
+        }
+    }
+
+    private void TurnAround()
+    {
+        // Not more than once a second, or two crowding each other would twitch.
+        if (Time.time - lastTurnAround < 1f)
+        {
+            return;
+        }
+
+        lastTurnAround = Time.time;
+        direction = -direction;
+        nextTurnAround = Time.time + Random.Range(2.5f, 5f);
+    }
+
+    // The way round with fewer enemies close to its bearing.
+    private float QuieterSide()
+    {
+        Vector3 player = enemyBase.player.position;
+        Vector3 away = enemyBase.transform.position - player;
+        float bearing = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+        float weight = 0f;
+        foreach (Enemy other in CombatPresence.Enemies)
+        {
+            if (other == null || other == enemyBase || CombatPresence.IsHunting(other) == false)
+            {
+                continue;
+            }
+
+            Vector3 theirs = other.transform.position - player;
+            float delta = Mathf.DeltaAngle(bearing, Mathf.Atan2(theirs.x, theirs.z) * Mathf.Rad2Deg);
+            if (Mathf.Abs(delta) < 90f)
+            {
+                weight += Mathf.Sign(delta) * (90f - Mathf.Abs(delta));
+            }
+        }
+
+        if (Mathf.Abs(weight) < 1f)
+        {
+            return Random.value < 0.5f ? -1f : 1f;
+        }
+
+        return weight > 0f ? -1f : 1f;
     }
 
     private bool PlayerDrinkingNear(float distance)
@@ -104,65 +250,5 @@ public class HoldState : EnemyState
 
         PlayerCombat combat = enemyBase.player.GetComponent<PlayerCombat>();
         return combat != null && combat.State == PlayerCombat.CombatState.Drinking;
-    }
-
-    // Its place on the ring: its own bearing from Kael, pushed away from other enemies' bearings so they spread out
-    // round him instead of queueing in a line. Kept where it stands while it's already in its band and clear.
-    private bool PlanHoldPoint(out Vector3 point)
-    {
-        Vector3 player = enemyBase.player.position;
-        Vector3 away = enemyBase.transform.position - player;
-        away.y = 0f;
-        if (away.sqrMagnitude < 0.01f)
-        {
-            away = -enemyBase.player.forward;
-        }
-
-        float bearing = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
-        float push = 0f;
-        foreach (Enemy other in CombatPresence.Enemies)
-        {
-            if (other == null || other == enemyBase || CombatPresence.IsHunting(other) == false)
-            {
-                continue;
-            }
-
-            Vector3 theirs = other.transform.position - player;
-            theirs.y = 0f;
-            if (theirs.magnitude > enemyBase.holdRadius + 3f)
-            {
-                continue;
-            }
-
-            float delta = Mathf.DeltaAngle(Mathf.Atan2(theirs.x, theirs.z) * Mathf.Rad2Deg, bearing);
-            if (Mathf.Abs(delta) < SpreadAngle)
-            {
-                // The one with a turn gets a wider berth: don't stand behind the fight.
-                float weight = EngagementDirector.HasTurn(other) ? 1.5f : 1f;
-                push += (delta >= 0f ? 1f : -1f) * (SpreadAngle - Mathf.Abs(delta)) * weight;
-            }
-        }
-
-        bearing += Mathf.Clamp(push, -70f, 70f);
-        float radius = enemyBase.holdRadius;
-        float current = away.magnitude;
-        // Already in the band and not crowding anyone: stay put.
-        if (Mathf.Abs(push) < 1f && current > radius - 1f && current < radius + 1.5f)
-        {
-            point = enemyBase.transform.position;
-            return true;
-        }
-
-        Vector3 direction = Quaternion.Euler(0f, bearing, 0f) * Vector3.forward;
-        Vector3 wanted = player + direction * radius;
-        var filter = new NavMeshQueryFilter { agentTypeID = enemyBase.agent.agentTypeID, areaMask = enemyBase.agent.areaMask };
-        if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, filter))
-        {
-            point = hit.position;
-            return true;
-        }
-
-        point = enemyBase.transform.position;
-        return false;
     }
 }

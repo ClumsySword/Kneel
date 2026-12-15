@@ -1824,6 +1824,7 @@ MonoBehaviour:
   engageWeight: 1
   rangedEngagement: 0
   holdRadius: 4.5
+  circleSpeed: 0.97
   patrolPoints:
   - {fileID: 5921824650375398099}
   - {fileID: 5298675525048532777}

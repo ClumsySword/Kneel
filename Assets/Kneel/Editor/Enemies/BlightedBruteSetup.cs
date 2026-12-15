@@ -79,6 +79,8 @@ namespace Kneel.EditorTools
 
         // Slow on purpose. Both clips play at about 0.7x, so he takes long, heavy steps rather than short quick ones, and
         // a sprint leaves the chase behind.
+        // Circling plays the player's walks slowed, so he sidesteps heavily, like his 0.7x walk.
+        private const float CircleClipSpeed = 0.75f;
         private const float PatrolSpeed = 1.2f;
         private const float ChaseSpeed = 2f;
 
@@ -150,9 +152,11 @@ namespace Kneel.EditorTools
             EnemyRig.RemoveBlendTrees(controller);
             var patrol = EnemyRig.SpeedTree(controller, "Patrol", "Speed", (idle, 0f), (walk, PatrolSpeed));
             var chase = EnemyRig.SpeedTree(controller, "Chase", "Speed", (idle, 0f), (run, ChaseSpeed));
+            var circle = EnemyRig.CircleTree(controller, idle, EnemyRig.BodyScale(Prefab), CircleClipSpeed);
 
             EnemyRig.BuildBaseLayer(controller, "Idle",
                 new EnemyRig.State { name = "Idle", motion = idle, exitBlend = 0.25f },
+                new EnemyRig.State { name = "Circle", motion = circle.tree, speed = CircleClipSpeed, exitBlend = 0.25f },
                 new EnemyRig.State { name = "Walk", parameter = "Move", motion = patrol, speed = PatrolSpeed / WalkClipSpeed, exitBlend = 0.25f },
                 new EnemyRig.State { name = "Notice", motion = notice, exitBlend = 0.25f },
                 new EnemyRig.State { name = "Recovery", motion = idle, exitBlend = 0.25f },
@@ -173,6 +177,8 @@ namespace Kneel.EditorTools
             {
                 AssetDatabase.SaveAssetIfDirty(asset);
             }
+
+            EnemyRig.SetCircleSpeed(Prefab, circle.sideSpeed * 0.9f);
         }
 
         [MenuItem("Kneel/Enemies/Blighted Brute/Equip Weapons")]

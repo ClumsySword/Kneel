@@ -109,12 +109,13 @@ namespace Kneel.EditorTools
 
             if (Wants("group"))
             {
-                yield return Group("four Footmen", new[] { "Footman", "Footman", "Footman", "Footman" }, 26f);
+                yield return Group("three Footmen: all fight", new[] { "Footman", "Footman", "Footman" }, 16f);
+                yield return Group("five Footmen: three fight, two circle", new[] { "Footman", "Footman", "Footman", "Footman", "Footman" }, 26f);
             }
 
             if (Wants("brute"))
             {
-                yield return Group("a Brute and two Footmen", new[] { "Brute", "Footman", "Footman" }, 26f);
+                yield return Group("a Brute and two Footmen: one circles", new[] { "Brute", "Footman", "Footman" }, 26f);
             }
 
             if (Wants("archers"))

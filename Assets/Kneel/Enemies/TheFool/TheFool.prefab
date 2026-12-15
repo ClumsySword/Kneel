@@ -3169,6 +3169,7 @@ MonoBehaviour:
   engageWeight: 2
   rangedEngagement: 0
   holdRadius: 6
+  circleSpeed: 0.9
   patrolPoints: []
   hitStunTime: 0.6
   staggerTime: 2

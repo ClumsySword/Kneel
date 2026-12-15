@@ -19,9 +19,6 @@ public class RecoveryState_BlightedBrute : EnemyState
     {
         base.Enter();
 
-        // A swing done: someone waiting may get the next turn (EngagementDirector).
-        EngagementDirector.TurnDone(enemyBase);
-
         stateTimer = blightedBrute.recoveryTime;
         blightedBrute.agent.isStopped = true;
     }

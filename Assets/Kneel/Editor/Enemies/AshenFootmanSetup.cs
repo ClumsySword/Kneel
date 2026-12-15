@@ -103,8 +103,10 @@ namespace Kneel.EditorTools
                 (walk, EnemyRig.RootSpeed(walk, humanScale)),
                 (run, EnemyRig.RootSpeed(run, humanScale)));
 
+            var circle = EnemyRig.CircleTree(controller, stance, EnemyRig.BodyScale(Prefab), 1f);
             EnemyRig.BuildBaseLayer(controller, "Idle",
                 new EnemyRig.State { name = "Idle", motion = stance, exitBlend = 0.2f },
+                new EnemyRig.State { name = "Circle", motion = circle.tree, exitBlend = 0.2f },
                 new EnemyRig.State { name = "Walk", parameter = "Move", motion = locomotion, exitBlend = 0.25f },
                 new EnemyRig.State { name = "Recovery", motion = recovery, exitBlend = 0.25f },
                 new EnemyRig.State { name = "Chase", motion = locomotion, speed = ChaseStride, exitBlend = 0.2f },
@@ -123,6 +125,9 @@ namespace Kneel.EditorTools
             {
                 AssetDatabase.SaveAssetIfDirty(asset);
             }
+
+            // Leaves 10% headroom under the tree's sidestep, so the blend stays on the walks.
+            EnemyRig.SetCircleSpeed(Prefab, circle.sideSpeed * 0.9f);
         }
 
         private static float HumanScale()
