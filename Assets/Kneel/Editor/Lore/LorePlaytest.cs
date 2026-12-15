@@ -22,6 +22,10 @@ namespace Kneel.EditorTools
         public static string Only = "";
         public static bool TakeShots = true;
         // The gallery's documents: each sheet and hand.
+        // For a watched run (the showcase): how long each page stays up, in seconds (0: just long enough to
+        // check it), and a line describing what's on screen.
+        public static float ReadHold = 0f;
+        public static Action<string> Narrate;
         public static string[] Gallery = { "L1_02", "L1_04", "L1_06", "L1_07", "L2_02", "L2_04", "L3_01", "L5_02" };
 
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -100,13 +104,23 @@ namespace Kneel.EditorTools
             foreach (string id in Gallery)
             {
                 LoreEntry entry = LoreLibrary.Get(id);
+                Narrate?.Invoke($"{Array.IndexOf(Gallery, id) + 1} / {Gallery.Length}   ·   {entry.title}   ·   level {entry.level}, {(entry.visibility == "hidden" ? "hidden" : "in plain view")}");
                 reader.Show(entry);
+                float shown = Now;
                 yield return 0.6f;
                 Check(id + ": the world stops", Time.timeScale == 0f && LoreReader.IsOpen, "timeScale " + Time.timeScale);
                 Shot(id + "_ink");
-                // Long enough for the longest to finish on its own.
-                yield return (Func<bool>)(() => Document(reader).Revealing == false);
-                yield return 0.4f;
+                if (ReadHold > 0f)
+                {
+                    yield return Hold(reader, shown);
+                }
+                else
+                {
+                    // Long enough for the longest to finish on its own.
+                    yield return (Func<bool>)(() => Document(reader).Revealing == false);
+                    yield return 0.4f;
+                }
+
                 Shot(id);
                 reader.Close();
                 yield return 0.4f;
@@ -148,14 +162,19 @@ namespace Kneel.EditorTools
                     how = "no navmesh here, floor " + reachable;
                 }
 
+                LoreEntry placed = LoreLibrary.Get(fragment.id);
+                Narrate?.Invoke($"Placed in the level   ·   {placed.title}   ·   {placed.place}");
                 Place(stand, at);
-                yield return 1.2f;
+                yield return ReadHold > 0f ? 2.2f : 1.2f;
                 Shot("View_" + fragment.id);
                 yield return 0.1f;
                 float flat = Vector3.ProjectOnPlane(fragment.transform.position - combat.transform.position, Vector3.up).magnitude;
                 bool wasFound = fragment.Found;
                 typeof(LoreReader).GetMethod("OnInteract", Any).Invoke(reader, null);
+                float readAt = Now;
                 yield return 0.5f;
+                if (ReadHold > 0f && LoreReader.IsOpen)
+                    yield return Hold(reader, readAt);
                 bool opened = LoreReader.IsOpen && Document(reader).Entry != null && Document(reader).Entry.id == fragment.id;
                 Check(fragment.id + " reads from where he can stand", reachable && opened && fragment.Found && wasFound == false,
                     how + ", stood " + flat.ToString("F2") + " m away, opened " + opened + ", found " + fragment.Found);
@@ -187,11 +206,14 @@ namespace Kneel.EditorTools
             Check("with each level's count", headers.Count == 5 && headers[0].Contains("3 / ") && headers[1].Contains("1 / "), string.Join(" | ", headers));
             var view = journal.GetComponentInChildren<LoreDocumentView>();
             Check("and the first page beside it", view != null && view.Entry != null && view.Entry.id == "L1_02", view != null && view.Entry != null ? view.Entry.id : "none");
+            Narrate?.Invoke("The Journal   ·   pause menu   ·   each level's count, every page found");
             Shot("Journal_1");
             yield return 0.1f;
-            yield return 0.1f;
+            yield return ReadHold > 0f ? ReadHold : 0.1f;
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(rows[rows.Count - 1].gameObject);
             yield return 0.5f;
+            if (ReadHold > 0f)
+                yield return ReadHold;
             Check("selecting another shows it", view != null && view.Entry != null && view.Entry.id == "L5_02", view != null && view.Entry != null ? view.Entry.id : "none");
             Shot("Journal_2");
             journal.Back();
@@ -199,6 +221,15 @@ namespace Kneel.EditorTools
             typeof(Kneel.UI.PauseMenu).GetMethod("Resume", Any).Invoke(menu, null);
             yield return 0.6f;
             Check("and the game resumes", Time.timeScale == 1f && Kneel.UI.PauseMenu.IsPaused == false, "timeScale " + Time.timeScale);
+        }
+
+        // Keeps a page up ReadHold seconds from when it opened, finishing its ink by 70% of that so the whole
+        // page shows for the rest.
+        private static IEnumerator Hold(LoreReader reader, float shown)
+        {
+            yield return (Func<bool>)(() => Now - shown >= ReadHold * 0.7f || Document(reader).Revealing == false);
+            Document(reader).Complete();
+            yield return (Func<bool>)(() => Now - shown >= ReadHold);
         }
 
         private static LoreDocumentView Document(LoreReader reader) => (LoreDocumentView)typeof(LoreReader).GetField("document", Any).GetValue(reader);
