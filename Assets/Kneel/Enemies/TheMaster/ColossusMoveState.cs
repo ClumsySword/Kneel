@@ -99,19 +99,23 @@ public class ColossusMoveState : EnemyState
             case AshColossus.MoveKind.Cleave:
                 StartBlow("Cleave", S.cleaveTell, colossus.cleaveContact);
                 colossus.bossTell?.Glint(S.cleaveTell);
+                colossus.bossTell?.Swing(S.cleaveTell);
                 break;
             case AshColossus.MoveKind.Sweep:
                 StartBlow("Sweep", S.sweepTell, colossus.sweepContact);
                 colossus.bossTell?.Ember(S.sweepTell);
+                colossus.bossTell?.Swing(S.sweepTell);
                 break;
             case AshColossus.MoveKind.Grasp:
                 StartBlow("Grasp", S.graspTell, colossus.graspContact);
                 colossus.anim.SetBool("SwordArmRest", true);
                 colossus.bossTell?.Ember(S.graspTell);
+                colossus.bossTell?.Swing(S.graspTell, 0.8f);
                 break;
             case AshColossus.MoveKind.Hammerfall:
                 StartBlow("Hammerfall", S.hammerTell, colossus.hammerContact);
                 colossus.bossTell?.Hum(S.hammerTell);
+                colossus.bossTell?.Swing(S.hammerTell, 0.7f);
                 target = colossus.transform.position + colossus.transform.forward * S.hammerOut;
                 mark = SpellMark.Ring(target, colossus.transform.position, S.hammerRadius, S.hammerTell);
                 break;
@@ -123,10 +127,10 @@ public class ColossusMoveState : EnemyState
             case AshColossus.MoveKind.GreatCommand:
                 float commandTell = colossus.CommandTell();
                 StartBlow("Command", commandTell, colossus.commandRelease);
-                colossus.bossTell?.Palm(commandTell);
+                colossus.bossTell?.Palm(commandTell, S.greatCommandLock);
                 colossus.RaiseCommandTell(commandTell);
                 // As the Master's Command (owner, 2026-11-15): a circle follows Kael, locks, and fire strikes it.
-                ring = EmberRing.Spawn(S.emberMaterial, colossus.player.position, colossus.transform.position, S.greatCommandRadius, commandTell);
+                ring = EmberRing.Spawn(S.emberMaterial, colossus.player.position, colossus.transform.position, S.greatCommandRadius, commandTell, S.greatCommandLock);
                 break;
             case AshColossus.MoveKind.Gather:
                 // Owner, 2026-11-15: he goes down to one knee and stays there, untouchable, while fire rains on the
@@ -281,6 +285,7 @@ public class ColossusMoveState : EnemyState
                 colossus.StrikeLine(S.cleaveStart + S.cleaveLength, S.cleaveWidth, S.cleaveDamage, 50f, S.cleaveStart);
                 Vector3 blade = at + forward * (S.cleaveStart + S.cleaveLength * 0.6f);
                 ColossusFx.Burst(colossus, blade, 1.2f, 30);
+                colossus.bossTell?.Slam(blade);
                 Shake(0.25f);
                 colossus.RaiseCleave(blade);
                 // The follow-through plays out (owner, 2026-11-15: no more dragging the blade out of the floor).
@@ -316,6 +321,8 @@ public class ColossusMoveState : EnemyState
                 if (HallActors.FlatDistance(colossus.player.position, target) <= S.hammerRadius)
                     colossus.Deal(S.hammerDamage, 50f, true, true, 0f, 0.8f, colossus.player.position - target);
                 ColossusFx.Burst(colossus, target, S.hammerRadius, 60);
+                colossus.bossTell?.Slam(target);
+                colossus.bossTell?.Cracks(target);
                 Shake(0.45f);
                 // Lava cracks race out from the fists, brighten, and burst (owner, 2026-11-10).
                 LavaCracks cracks = LavaCracks.Spawn(colossus.crackMaterial, colossus.crackMap, target, S.hammerRingRadius, Random.Range(0f, 360f));
@@ -326,6 +333,7 @@ public class ColossusMoveState : EnemyState
                     if (colossus == null)
                         return;
                     LavaBurst.Spawn(erupt, Vector2.one * S.hammerRingRadius * 1.2f, colossus.emberMaterial, colossus.smokeMaterial, colossus.debrisMesh, colossus.debrisMaterial, 0.8f);
+                    colossus.bossTell?.Burst(erupt);
                     Shake(0.35f);
                     if (cracks.Covers(colossus.player.position, S.hammerCrackMargin))
                         colossus.Deal(S.hammerCrackDamage, 20f, true, true, 0f, 0.4f, colossus.player.position - erupt);
@@ -335,7 +343,6 @@ public class ColossusMoveState : EnemyState
                 break;
             }
             case AshColossus.MoveKind.GreatCommand:
-                colossus.bossTell?.Bell();
                 Vector3 struck = ring != null ? ring.Origin : colossus.player.position;
                 if (ring != null)
                     ring.Release();
@@ -355,6 +362,7 @@ public class ColossusMoveState : EnemyState
             case AshColossus.MoveKind.ThreadLash:
             {
                 // Down the lanes the mark drew at the lock.
+                colossus.bossTell?.ThreadRelease();
                 Vector3 aim = mark != null ? mark.Forward : AimAtPlayer();
                 Vector3 from = mark != null ? mark.Origin : LashOrigin(aim);
                 int count = Mathf.Max(1, S.lashCount);
@@ -441,6 +449,7 @@ public class ColossusMoveState : EnemyState
         {
             // Off the floor: out of the NavMesh's hands until he lands.
             airborne = true;
+            colossus.bossTell?.Slam(colossus.transform.position, 0.6f);
             takeoffFrom = colossus.transform.position;
             colossus.agent.enabled = false;
         }
@@ -461,6 +470,8 @@ public class ColossusMoveState : EnemyState
         if (HallActors.FlatDistance(colossus.player.position, target) <= S.leapRadius)
             colossus.Deal(S.leapDamage, 50f, true, true, 0f, 0.8f, colossus.player.position - target);
         ColossusFx.Burst(colossus, target, S.leapRadius, 60);
+        colossus.bossTell?.Slam(LandingPoint());
+        colossus.bossTell?.Cracks(LandingPoint());
         // The floor cracks under him for a moment (owner, 2026-11-15), in the Hammerfall's style.
         StrikeCracks.Spawn(S, LandingPoint(), S.leapRadius * 0.75f, 0.1f, 0.1f, 0.8f);
         Shake(0.5f);
@@ -494,6 +505,7 @@ public class ColossusMoveState : EnemyState
             gatherPhase = 1;
             colossus.SetMoveSpeed(1f);
             colossus.anim.CrossFadeInFixedTime("GatherKneel", 0.2f, 0, 0f);
+            colossus.bossTell?.Slam(colossus.transform.position, 0.8f);
             rain = FireRain.Begin(colossus, Mathf.Max(0.5f, S.gatherTime - GatherDown - GatherUp - S.rainTell));
         }
 

@@ -14,6 +14,12 @@ public class AttackState_TheFool : EnemyState
     private float elapsed;
     private bool committed;
     private bool landed;
+    // The swing's whoosh, started so that its loudest moment lands where the blade is fastest. Measured per swing, as
+    // seconds before the AttackHit: the big opening chop is fastest 0.23 s ahead of its hit, the quick follow-ups
+    // 0.07 s ahead.
+    private int whooshClip;
+    private float whooshStart;
+    private float whooshSkip;
     private Vector3 line;
     private float lungeLength;
     private float lunged;
@@ -49,6 +55,12 @@ public class AttackState_TheFool : EnemyState
     {
         base.Update();
         elapsed += Time.deltaTime;
+
+        if (whooshClip >= 0 && elapsed >= whooshStart)
+        {
+            Kneel.Audio.EnemyAudio.PlaySwingCue(TheFool, whooshClip, Kneel.Audio.SfxId.FoolSwing, 1f, whooshSkip);
+            whooshClip = -1;
+        }
 
         if (committed == false)
         {
@@ -108,12 +120,35 @@ public class AttackState_TheFool : EnemyState
         lungeLength = 0f;
         triggerCalled = false;
 
+        whooshClip = Kneel.Audio.EnemyAudio.PickSwingCue(out whooshStart, WhooshBefore(Current.state), Kneel.Audio.SfxId.FoolSwing);
+        whooshStart = Windup - whooshStart;
+
+        // A clip whose loudest moment is later than the wind-up allows is joined that far into itself.
+        whooshSkip = Mathf.Max(0f, -whooshStart);
+        whooshStart = Mathf.Max(0f, whooshStart);
+
         // The clip plays at whatever speed lands its blade at the end of this swing's wind-up.
         TheFool.anim.SetFloat(SwingSpeedId, Current.contact / Windup);
 
         // Straight into the clip. A transition still blending out of the last state can't be interrupted, so the bool
         // alone starts the swing late and the hit no longer lands where the wind-up says.
         TheFool.anim.CrossFadeInFixedTime(Current.state, index == 0 ? 0.15f : 0.1f, 0, 0f);
+    }
+
+    // How long before the blade lands it is moving fastest, per swing (measured with the animator running).
+    private static float WhooshBefore(string swingState)
+    {
+        switch (swingState)
+        {
+            case "Swing_Chop": return 0.23f;
+            case "Swing_Downward": return 0.12f;
+            case "Swing_LowSweep": return 0.1f;
+            case "Swing_Spin": return 0.08f;
+            case "Swing_Sweep":
+            case "Swing_Sweep2": return 0.07f;
+            case "Swing_CrouchSweep": return 0f;
+            default: return 0.08f;
+        }
     }
 
     // The swing's line is set: straight ahead, the whole lungeDistance. Only a player still standing in it stops it short,

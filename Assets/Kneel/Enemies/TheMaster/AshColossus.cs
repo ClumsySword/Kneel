@@ -497,9 +497,15 @@ public class AshColossus : MasterBody, IDamageable, IParryable, IStaggerable
                 amount *= settings.windupDamageMultiplier;
         }
 
-health.ApplyDamage(amount);
+        health.ApplyDamage(amount);
         if (info.isEnvironmental == false)
+        {
             Flash();
+            // Lights are armoured against; he answers a heavy or a bash, and a light only now and then.
+            bossTell?.Hurt(light ? 0.5f : 1f);
+            if (toppled)
+                NotifyOpenHit(info);
+        }
 
         if (health.Current <= 0f)
         {
@@ -526,6 +532,7 @@ health.ApplyDamage(amount);
 
         health.ApplyDamage(damage);
         Flash();
+        bossTell?.Hurt(0.8f);
         if (health.Current <= 0f)
         {
             Fall();

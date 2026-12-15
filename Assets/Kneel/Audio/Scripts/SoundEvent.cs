@@ -36,6 +36,24 @@ namespace Kneel.Audio
         EnemyHurt,
         EnemyDeath,
         BruteRoar,
+        BruteSwing,
+        FoolSwing,
+        MasterThunderBuild,
+        MasterThunderStrike,
+        MasterBoltSmall,
+        MasterBurst,
+        MasterGlint,
+        MasterBell,
+        MasterSwing,
+        ColossusSwing,
+        MasterThreads,
+        MasterThreadRelease,
+        MasterHum,
+        MasterRise,
+        MasterSlam,
+        MasterCracks,
+        MasterHurt,
+        ColossusHurt,
     }
 
     public enum SoundGroup
@@ -75,8 +93,21 @@ namespace Kneel.Audio
         public float minDistance = 2f;
         public float maxDistance = 30f;
 
+        // A clip with a long tail (a thunderclap's rolling, a bell's ringing) is faded out once it has played this long
+        // (seconds of the clip, from where it starts); 0 plays it whole. It fades over tailFade.
+        public float tailAfter;
+        public float tailFade = 1f;
+
         // Two plays of this event closer together than this are merged into one (a flurry of hits in one frame).
         public float cooldown = 0.04f;
+
+        // Seconds into each clip where it is loudest, parallel to clips (the builder fills it). Lets a caller start a
+        // sound early so its loudest moment lands on a moment it knows in advance, like a blade passing.
+        public float[] peakTimes = new float[0];
+
+        // Seconds into each clip where its first loud moment begins (the builder fills it): the crack of a thunder
+        // clip that has a quiet lead-in, so a caller can land that crack on a moment it knows in advance.
+        public float[] onsetTimes = new float[0];
 
         [System.NonSerialized]
         public float lastPlayed = -1f;
@@ -89,9 +120,16 @@ namespace Kneel.Audio
         // A random clip, never the same one twice running when there's a choice.
         public AudioClip PickClip()
         {
+            int index = PickIndex();
+            return index >= 0 ? clips[index] : null;
+        }
+
+        // The index of a random clip, with the same no-repeat rule, or -1 for an empty event.
+        public int PickIndex()
+        {
             if (IsEmpty)
             {
-                return null;
+                return -1;
             }
 
             int index = Random.Range(0, clips.Length);
@@ -101,7 +139,13 @@ namespace Kneel.Audio
             }
 
             lastClip = index;
-            return clips[index];
+            return index;
         }
+
+        // Where clip `index` is loudest, in seconds from its start (0 if unknown).
+        public float PeakTime(int index) => peakTimes != null && index >= 0 && index < peakTimes.Length ? peakTimes[index] : 0f;
+
+        // Where clip `index` first gets loud, in seconds from its start (0 if unknown).
+        public float OnsetTime(int index) => onsetTimes != null && index >= 0 && index < onsetTimes.Length ? onsetTimes[index] : 0f;
     }
 }

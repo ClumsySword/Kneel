@@ -25,13 +25,15 @@ public class FireStrike : MonoBehaviour
     private Vector3 top;
     private float radius;
     private float fall;
+    private bool thunder;
     private float started;
     private float struck = -1f;
     private float nextJitter;
     private readonly List<Vector3> path = new List<Vector3>();
     private System.Random random;
 
-    public static FireStrike Begin(MasterSettings settings, Vector3 at, float radius, float fall)
+    // `thunder`: the Commands' strike lands with a thunderclap; the Gather's rain only with a small bolt.
+    public static FireStrike Begin(MasterSettings settings, Vector3 at, float radius, float fall, bool thunder = true)
     {
         var go = new GameObject("FireStrike");
         var strike = go.AddComponent<FireStrike>();
@@ -39,6 +41,7 @@ public class FireStrike : MonoBehaviour
         strike.at = at;
         strike.radius = radius;
         strike.fall = Mathf.Max(fall, 0.05f);
+        strike.thunder = thunder;
         strike.started = Time.time;
         strike.random = new System.Random(Random.Range(int.MinValue, int.MaxValue));
         Vector2 lean = Random.insideUnitCircle * 1.2f;
@@ -102,6 +105,7 @@ public class FireStrike : MonoBehaviour
     private void Strike()
     {
         struck = Time.time;
+        BossTell.BoltLanded(at, thunder);
         Jitter();
         StrikeCracks.Spawn(settings, at, radius * 1.5f, 0.12f, 0.15f, 1.1f);
         EmberLines.Sparks(at, 46, 6f);

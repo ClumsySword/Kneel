@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: MasterSlam
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: bd69f0245cfcc38fd9c0555cd4b4518b, type: 3}
+  - {fileID: 8300000, guid: adba2968a2e1ec89a88d295f69aafc7e, type: 3}
+  - {fileID: 8300000, guid: ec10014f82e67cc12b5b4ff700b35f5e, type: 3}
+  - {fileID: 8300000, guid: 1084f919432ce06b2aeab8c6805bae02, type: 3}
+  volume: 1
+  volumeSpread: 0.1
+  pitch: 0.9
+  pitchSpread: 0.05
+  group: 0
+  spatial: 0.7
+  minDistance: 2
+  maxDistance: 60
+  tailAfter: 1.6
+  tailFade: 1.2
+  cooldown: 0.1
+  peakTimes:
+  - 0.17
+  - 0.29
+  - 0.03
+  - 1.03
+  onsetTimes:
+  - 0.1
+  - 0
+  - 0
+  - 0.44

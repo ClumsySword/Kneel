@@ -28,7 +28,7 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
     public float swingWindup = 0.9f;
 
     // He stands heaving this long once a blow's clip ends, on every attack: the player's window to hit him.
-    public float swingRecovery = 1.9f;
+    public float swingRecovery = 0.95f;
 
     // He stops tracking the player this long before the blow lands, so the last step of a dodge counts.
     public float commitTime = 0.3f;
@@ -40,7 +40,7 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
     public float chopPoiseDamage = 90f;
     public float chopReach = 1.75f;
     public float chopRadius = 0.7f;
-    public float chopRecovery = 1.7f;
+    public float chopRecovery = 0.85f;
 
     [Header("Spin Data")]
     // He turns his back and comes round with both arms out: a ring around him, so it finds a player behind him too.
@@ -48,18 +48,18 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
     public float spinDamage = 40f;
     public float spinPoiseDamage = 70f;
     public float spinRadius = 2.6f;
-    public float spinRecovery = 1.5f;
+    public float spinRecovery = 0.75f;
 
     [Header("Combo Data")]
-    // Both cleavers, the whole of Dual Weapon Combo. Seconds from starting it until each of its five blows lands.
-    public float[] comboHits = { 0.9f, 1.34f, 2.28f, 3.2f, 3.77f };
+    // Both cleavers, the whole of Dual Weapon Combo. Seconds from starting it until each of its four blows lands.
+    public float[] comboHits = { 0.9f, 1.34f, 2.28f, 3.2f };
 
-    // Light per cut: all five stop short of killing from full health, and a held guard survives them.
+    // Light per cut: all four stop short of killing from full health, and a held guard survives them.
     public float comboDamage = 18f;
     public float comboPoiseDamage = 18f;
     public float comboReach = 1.2f;
     public float comboRadius = 1.5f;
-    public float comboRecovery = 2.1f;
+    public float comboRecovery = 1.05f;
 
     // He presses forward through the flurry as the clip does, about 3 m over its middle, and stops this close to the player.
     public float comboAdvanceSpeed = 1.15f;

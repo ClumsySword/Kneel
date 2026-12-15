@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: MasterSwing
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: 4801fe5724e5c34f3a570ee3da576cc3, type: 3}
+  - {fileID: 8300000, guid: 18920a139bfa87728998a0a192cfe651, type: 3}
+  - {fileID: 8300000, guid: 42332b52c455557c7b04f59818a62bbe, type: 3}
+  - {fileID: 8300000, guid: 0cf4d2f5c5e8fb2348e22914512ac093, type: 3}
+  volume: 0.95
+  volumeSpread: 0.1
+  pitch: 1
+  pitchSpread: 0.05
+  group: 0
+  spatial: 0.8
+  minDistance: 2
+  maxDistance: 50
+  cooldown: 0.05
+  peakTimes:
+  - 0.55
+  - 0.21
+  - 0.05
+  - 0.71
+  onsetTimes:
+  - 0.34
+  - 0.08
+  - 0.02
+  - 0.46

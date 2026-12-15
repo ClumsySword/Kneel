@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kneel.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // The Ash meter: the Master's power, stolen down the channel. Kills release most of it, parries and rolls through
 // attacks skim a little, blocking gives nothing. It holds a full meter at most, every ability spends all of it, and
@@ -15,6 +16,7 @@ public class AshMeter : MonoBehaviour
         Parry,
         Evade,
         Debug,
+        OpenHit,
     }
 
     [SerializeField]
@@ -66,6 +68,7 @@ public class AshMeter : MonoBehaviour
         combat.OnDied += OnDied;
         Enemy.Killed += OnEnemyKilled;
         TargetDummy.Felled += OnDummyFelled;
+        MasterBody.OpenHit += OnOpenHit;
     }
 
     private void OnDisable()
@@ -75,7 +78,11 @@ public class AshMeter : MonoBehaviour
         combat.OnDied -= OnDied;
         Enemy.Killed -= OnEnemyKilled;
         TargetDummy.Felled -= OnDummyFelled;
+        MasterBody.OpenHit -= OnOpenHit;
     }
+
+    // The last level is the Master's (L5): parries and roll-throughs pay the boss rates there.
+    private static bool InLastLevel => LevelCatalog.IndexOf(SceneManager.GetActiveScene().name) == LevelCatalog.Levels.Count - 1;
 
     public void Add(float amount, Source source, Vector3 origin)
     {
@@ -121,7 +128,7 @@ public class AshMeter : MonoBehaviour
     private void OnParried(GameObject attacker)
     {
         Vector3 origin = attacker != null ? attacker.transform.position + Vector3.up * 1.2f : transform.position;
-        Add(settings.parryGain, Source.Parry, origin);
+        Add(InLastLevel ? settings.bossParryGain : settings.parryGain, Source.Parry, origin);
     }
 
     private void OnEvaded(GameObject source)
@@ -137,7 +144,13 @@ public class AshMeter : MonoBehaviour
         }
 
         lastEvadeTimes[source] = Time.time;
-        Add(settings.evadeGain, Source.Evade, source.transform.position);
+        Add(InLastLevel ? settings.bossEvadeGain : settings.evadeGain, Source.Evade, source.transform.position);
+    }
+
+    // One of the player's blows landed on the Master or the Colossus while he was open to damage.
+    private void OnOpenHit(Vector3 at)
+    {
+        Add(settings.bossOpenHitGain, Source.OpenHit, at);
     }
 
     // Any thrall that dies while engaged with the player pays: the binding collapses whatever cut it.

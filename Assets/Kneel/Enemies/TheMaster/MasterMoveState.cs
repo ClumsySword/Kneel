@@ -86,10 +86,10 @@ public class MasterMoveState : EnemyState
             case MasterP1.MoveKind.Command:
                 float commandTell = master.CommandTell();
                 StartBlow("Command", commandTell, master.commandRelease, glint: false);
-                master.bossTell?.Palm(commandTell);
+                master.bossTell?.Palm(commandTell, S.commandLock);
                 master.RaiseCommandTell(commandTell);
                 // The circle the fire will strike: it follows Kael until commandLock before the strike.
-                ring = EmberRing.Spawn(S.emberMaterial, master.player.position, master.transform.position, S.commandRadius, commandTell);
+                ring = EmberRing.Spawn(S.emberMaterial, master.player.position, master.transform.position, S.commandRadius, commandTell, S.commandLock);
                 break;
             case MasterP1.MoveKind.Threads:
                 StartBlow("Threads", S.threadsTell, master.threadsRelease, glint: false);
@@ -185,7 +185,10 @@ public class MasterMoveState : EnemyState
         master.SetMoveSpeed(clipContact / Mathf.Max(blowTell, 0.05f));
         master.anim.CrossFadeInFixedTime(state, 0.12f, 0, 0f);
         if (glint)
+        {
             master.bossTell?.Glint(blowTell);
+            master.bossTell?.Swing(blowTell);
+        }
     }
 
     private void UpdateSingle()
@@ -233,7 +236,6 @@ public class MasterMoveState : EnemyState
                 ring = null;
                 if (HallActors.FlatDistance(master.player.position, struck) <= S.commandRadius + 0.3f)
                 {
-                    master.bossTell?.Bell();
                     // Unblockable and unparryable; a roll's i-frames get through it (the last-moment answer).
                     master.Deal(S.commandDamage, 0f, true, true, S.commandKneel, 0f, master.player.position - struck);
                     followupHit = Time.time;
@@ -242,12 +244,12 @@ public class MasterMoveState : EnemyState
                 }
                 else
                 {
-                    master.bossTell?.Bell();
                     punishUntil = elapsed + S.commandPunish;
                 }
                 break;
             case MasterP1.MoveKind.Threads:
                 // Down the lanes the mark drew at the lock.
+                master.bossTell?.ThreadRelease();
                 Vector3 forward = mark != null ? mark.Forward : AimAtPlayer();
                 Vector3 from = mark != null ? mark.Origin : ThreadsOrigin(forward);
                 for (int i = -1; i <= 1; i++)
@@ -276,6 +278,7 @@ public class MasterMoveState : EnemyState
         master.SetMoveSpeed(clipContact / Mathf.Max(tell, 0.05f));
         master.anim.CrossFadeInFixedTime("Sentence" + (index + 1), index == 0 ? 0.12f : 0.08f, 0, 0f);
         master.bossTell?.Glint(tell);
+        master.bossTell?.Swing(tell);
     }
 
     private void UpdateSentence()

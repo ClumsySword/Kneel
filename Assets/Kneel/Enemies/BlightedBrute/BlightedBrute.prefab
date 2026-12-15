@@ -2921,30 +2921,29 @@ MonoBehaviour:
   knockback: 0.15
   bashPoiseMultiplier: 2.4
   swingWindup: 0.9
-  swingRecovery: 1.9
+  swingRecovery: 0.95
   commitTime: 0.3
   chopWindup: 1
   chopDamage: 60
   chopPoiseDamage: 90
   chopReach: 1.75
   chopRadius: 0.7
-  chopRecovery: 1.7
+  chopRecovery: 0.85
   spinWindup: 1.15
   spinDamage: 40
   spinPoiseDamage: 70
   spinRadius: 2.6
-  spinRecovery: 1.5
+  spinRecovery: 0.75
   comboHits:
   - 0.9
   - 1.3378378
   - 2.2743244
   - 3.1986487
-  - 3.758108
   comboDamage: 18
   comboPoiseDamage: 18
   comboReach: 1.2
   comboRadius: 1.5
-  comboRecovery: 2.1
+  comboRecovery: 1.05
   comboAdvanceSpeed: 1.15
   comboAdvanceStart: 0.7
   comboAdvanceEnd: 3.3

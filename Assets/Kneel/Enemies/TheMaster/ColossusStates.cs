@@ -283,6 +283,7 @@ public class ColossusFallenState : EnemyState
         colossus.Untouchable = true;
         colossus.Stop();
         colossus.bossTell?.StopTells();
+        colossus.bossTell?.Kneel();
         colossus.SetMoveSpeed(colossus.toppleDown / 1.2f);
         colossus.anim.CrossFadeInFixedTime("Fallen", 0.15f, 0, 0f);
     }

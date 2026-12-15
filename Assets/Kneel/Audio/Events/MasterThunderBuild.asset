@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: MasterThunderBuild
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: 6a09675a1dcbda35cb1f310ccb091f29, type: 3}
+  - {fileID: 8300000, guid: 4e1d313836eb66db2a021a2ea383bccf, type: 3}
+  - {fileID: 8300000, guid: 6ba4a41ea55675962acf812837e07b72, type: 3}
+  volume: 0.9
+  volumeSpread: 0.1
+  pitch: 0.9
+  pitchSpread: 0.03
+  group: 0
+  spatial: 0.5
+  minDistance: 2
+  maxDistance: 80
+  cooldown: 0.5
+  peakTimes:
+  - 3.87
+  - 1.01
+  - 2.35
+  onsetTimes:
+  - 0
+  - 0.14
+  - 2.22

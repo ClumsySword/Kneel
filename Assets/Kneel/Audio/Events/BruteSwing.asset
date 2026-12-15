@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: BruteSwing
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: c043c5077db367f92ab108fb15665e75, type: 3}
+  - {fileID: 8300000, guid: 5f4c886c077fe08e89cbce75a9f874b2, type: 3}
+  - {fileID: 8300000, guid: b69486ba10e92443daeea76072a86511, type: 3}
+  volume: 0.95
+  volumeSpread: 0.1
+  pitch: 1
+  pitchSpread: 0.05
+  group: 0
+  spatial: 1
+  minDistance: 2
+  maxDistance: 40
+  cooldown: 0.05
+  peakTimes:
+  - 0.17
+  - 0.23
+  - 0.35
+  onsetTimes:
+  - 0.16
+  - 0.2
+  - 0.32

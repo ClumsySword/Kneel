@@ -66,7 +66,10 @@ namespace Kneel.Audio
                 case "Chop":
                 case "Spin":
                 case "Combo":
-                    Sfx.Play(Tell(kind), at);
+                    // The Brute's wind-up and whoosh are cued by AttackState_BlightedBrute, and the Archer's draw creak by
+                    // AttackState_HollowArcher, each timed to the motion.
+                    if (kind != Kind.Brute && kind != Kind.Archer)
+                        Sfx.Play(Tell(kind), at);
                     break;
 
                 case "Dead":
@@ -96,8 +99,55 @@ namespace Kneel.Audio
                 return;
             }
 
-            bool heavy = kind == Kind.Brute || kind == Kind.Fool;
-            Sfx.Play(heavy ? SfxId.PlayerSwingHeavy : SfxId.PlayerSwingLight, enemy.transform.position + Vector3.up * 1.2f, heavy ? 1f : 0.8f);
+            // The Brute's, the Footman's and the Fool's whooshes are cued ahead of the blow by their attack states, so they
+            // peak as the blade passes. (Kind.Footman is also the fallback for unnamed types, so test the type itself.)
+            if (kind == Kind.Brute || kind == Kind.Fool || enemy is AshenFootman)
+            {
+                return;
+            }
+
+            Sfx.Play(SfxId.PlayerSwingLight, enemy.transform.position + Vector3.up * 1.2f, 0.8f);
+        }
+
+        // A swing sound is started before the blow so that its loudest moment lands `before` seconds ahead of the
+        // AttackHit event (the blade is fastest then; the clips have silence up front). Returns the clip and how long
+        // before the hit it has to start (in real time: a clip with a pitch below 1 takes longer to reach its peak).
+        // The Brute, the Footman and the Fool cue theirs this way (their attack states).
+        public static int PickSwingCue(out float lead, float before = 0.05f, SfxId id = SfxId.BruteSwing)
+        {
+            SoundEvent sound = Sfx.Get(id);
+            int index = sound != null ? sound.PickIndex() : -1;
+            lead = index >= 0 ? sound.PeakTime(index) / Mathf.Max(0.1f, sound.pitch) + before : 0f;
+            return index;
+        }
+
+        public static void PlaySwingCue(Enemy enemy, int clipIndex, SfxId id = SfxId.BruteSwing, float volumeScale = 1f, float skip = 0f)
+        {
+            if (clipIndex >= 0)
+            {
+                // `skip` is real seconds; a clip played at a lower pitch covers less of itself in that time.
+                SoundEvent sound = Sfx.Get(id);
+                float pitch = sound != null ? sound.pitch : 1f;
+                Sfx.PlayClip(id, clipIndex, enemy.transform.position + Vector3.up * 1.4f, volumeScale, skip * pitch);
+            }
+        }
+
+        // The Brute's wind-up (TellBrute: leather strain and breath) is timed so its loudest moment lands `peakAt`
+        // seconds into the attack, as his arm reaches the back of the draw. Returns the clip, and in `start` how many
+        // seconds into the attack it begins; below zero means the clip is joined that far into itself.
+        public static int PickWindupCue(float peakAt, out float start, SfxId id = SfxId.TellBrute)
+        {
+            SoundEvent sound = Sfx.Get(id);
+            int index = sound != null ? sound.PickIndex() : -1;
+            start = index >= 0 ? peakAt - sound.PeakTime(index) : 0f;
+            return index;
+        }
+
+        public static AudioSource PlayWindupCue(Enemy enemy, int clipIndex, float skip, SfxId id = SfxId.TellBrute)
+        {
+            return clipIndex >= 0
+                ? Sfx.PlayClip(id, clipIndex, enemy.transform.position + Vector3.up * 1.5f, 1f, skip)
+                : null;
         }
 
         public static void Hurt(Enemy enemy)

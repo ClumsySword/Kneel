@@ -11,6 +11,12 @@ public class AttackState_AshenFootman : EnemyState
 
     private float elapsed;
 
+    // The whoosh, started ahead of the blow so that it peaks as the blade passes (measured: the sword is fastest about
+    // 0.05 s before the hit, and starts to snap down 0.15 s before it).
+    private const float WhooshVolume = 0.8f;
+    private int whooshClip;
+    private float whooshStart;
+
     // Set by the AttackHit animation event. After this the swing is committed and can't be interrupted.
     public bool swingStarted { get; set; }
 
@@ -33,6 +39,8 @@ public class AttackState_AshenFootman : EnemyState
         ashenFootman.agent.velocity = Vector3.zero;
         swingStarted = false;
         elapsed = 0f;
+        whooshClip = Kneel.Audio.EnemyAudio.PickSwingCue(out whooshStart, 0.05f, Kneel.Audio.SfxId.PlayerSwingLight);
+        whooshStart = Mathf.Max(0f, windupTime - whooshStart);
 
         // Straight into the clip. A transition still blending out of Recovery can't be interrupted, so the bool alone
         // starts the swing late and the hit no longer lands where the wind-up says.
@@ -43,6 +51,12 @@ public class AttackState_AshenFootman : EnemyState
     {
         base.Update();
         elapsed += Time.deltaTime;
+
+        if (whooshClip >= 0 && elapsed >= whooshStart)
+        {
+            Kneel.Audio.EnemyAudio.PlaySwingCue(ashenFootman, whooshClip, Kneel.Audio.SfxId.PlayerSwingLight, WhooshVolume);
+            whooshClip = -1;
+        }
 
         // Track the player during the wind-up; once the swing starts it's committed.
         if (swingStarted == false)

@@ -54,7 +54,46 @@ namespace Kneel.EditorTools
                 { SfxId.EnemyHurt, (0.65f, 1f, 0.1f, 30f, 0.15f) },
                 { SfxId.EnemyDeath, (0.8f, 1f, 0.06f, 35f, 0.2f) },
                 { SfxId.BruteRoar, (1f, 1f, 0.04f, 50f, 1f) },
+                { SfxId.BruteSwing, (0.95f, 1f, 0.05f, 40f, 0.05f) },
+                { SfxId.FoolSwing, (1f, 0.7f, 0.04f, 40f, 0.05f) },
+                // The Master and the Ash Colossus (BossTell). He is heard across the hall, so these carry further.
+                { SfxId.MasterThunderBuild, (0.9f, 0.5f, 0.03f, 80f, 0.5f) },
+                { SfxId.MasterThunderStrike, (1f, 0.5f, 0.03f, 80f, 0.15f) },
+                { SfxId.MasterBoltSmall, (0.8f, 0.8f, 0.08f, 50f, 0.05f) },
+                { SfxId.MasterBurst, (0.9f, 0.7f, 0.06f, 60f, 0.1f) },
+                { SfxId.MasterGlint, (0.75f, 0.8f, 0.05f, 50f, 0.1f) },
+                { SfxId.MasterBell, (0.7f, 0.6f, 0.03f, 60f, 0.1f) },
+                { SfxId.MasterSwing, (0.95f, 0.8f, 0.05f, 50f, 0.05f) },
+                { SfxId.ColossusSwing, (1f, 0.8f, 0.05f, 60f, 0.05f) },
+                { SfxId.MasterThreads, (0.8f, 0.8f, 0.06f, 50f, 0.2f) },
+                { SfxId.MasterThreadRelease, (0.85f, 0.8f, 0.06f, 50f, 0.03f) },
+                { SfxId.MasterHum, (0.6f, 0.6f, 0f, 50f, 0.2f) },
+                { SfxId.MasterRise, (0.8f, 0.7f, 0.04f, 50f, 0.2f) },
+                { SfxId.MasterSlam, (1f, 0.7f, 0.05f, 60f, 0.1f) },
+                { SfxId.MasterCracks, (0.9f, 0.7f, 0.06f, 60f, 0.1f) },
+                { SfxId.MasterHurt, (0.9f, 0.8f, 0.05f, 50f, 0.3f) },
+                { SfxId.ColossusHurt, (1f, 0.8f, 0.05f, 60f, 0.3f) },
             };
+
+        // A new event's tail limit where its clips ring on (SoundEvent.tailAfter, tailFade): seconds of the clip.
+        private static readonly Dictionary<SfxId, (float after, float fade)> Tails = new Dictionary<SfxId, (float, float)>
+        {
+            { SfxId.MasterThunderStrike, (3f, 2.5f) },
+            { SfxId.MasterBell, (0.6f, 1f) },
+            { SfxId.MasterSlam, (1.6f, 1.2f) },
+            { SfxId.MasterBurst, (1.4f, 1f) },
+            { SfxId.MasterCracks, (2.2f, 1f) },
+        };
+
+        // A new event's pitch, where it isn't 1 (the Colossus is the Master's voice and blade at twice the size).
+        private static readonly Dictionary<SfxId, float> Pitches = new Dictionary<SfxId, float>
+        {
+            { SfxId.MasterHurt, 0.82f },
+            { SfxId.ColossusHurt, 0.62f },
+            { SfxId.ColossusSwing, 0.8f },
+            { SfxId.MasterSlam, 0.9f },
+            { SfxId.MasterThunderBuild, 0.9f },
+        };
 
         [MenuItem("Kneel/Audio/Build Sound Bank")]
         public static void BuildMenu() => Debug.Log("[Audio] " + Build());
@@ -91,10 +130,23 @@ namespace Kneel.EditorTools
                         sound.cooldown = d.cooldown;
                     }
 
+                    if (Pitches.TryGetValue(id, out float pitch))
+                    {
+                        sound.pitch = pitch;
+                    }
+
+                    if (Tails.TryGetValue(id, out var tail))
+                    {
+                        sound.tailAfter = tail.after;
+                        sound.tailFade = tail.fade;
+                    }
+
                     AssetDatabase.CreateAsset(sound, path);
                 }
 
                 sound.clips = Clips(Root + "/SFX/" + id);
+                sound.peakTimes = sound.clips.Select(PeakTime).ToArray();
+                sound.onsetTimes = sound.clips.Select(OnsetTime).ToArray();
                 empty += sound.clips.Length == 0 ? 1 : 0;
                 EditorUtility.SetDirty(sound);
                 bank.sounds.Add(new SoundBank.Entry { id = id, sound = sound });
@@ -129,6 +181,84 @@ namespace Kneel.EditorTools
             AssetDatabase.SaveAssets();
             log.Insert(0, bank.sounds.Count + " sound events (" + empty + " without clips), " + bank.levels.Count + " levels");
             return string.Join("; ", log.Where(l => string.IsNullOrEmpty(l) == false));
+        }
+
+        // Where a clip is loudest, in seconds from its start (20 ms windows).
+        private static float PeakTime(AudioClip clip)
+        {
+            if (clip == null || clip.samples == 0)
+            {
+                return 0f;
+            }
+
+            clip.LoadAudioData();
+            var data = new float[clip.samples * clip.channels];
+            if (clip.GetData(data, 0) == false)
+            {
+                return 0f;
+            }
+
+            int window = Mathf.Max(1, clip.frequency / 50) * clip.channels;
+            float best = 0f;
+            int bestStart = 0;
+            for (int start = 0; start + window <= data.Length; start += window)
+            {
+                float sum = 0f;
+                for (int i = 0; i < window; i++)
+                {
+                    sum += data[start + i] * data[start + i];
+                }
+
+                if (sum > best)
+                {
+                    best = sum;
+                    bestStart = start;
+                }
+            }
+
+            // The middle of the loudest window.
+            return (bestStart + window * 0.5f) / clip.channels / clip.frequency;
+        }
+
+        // Where a clip first gets loud: its first 20 ms window with at least a tenth of the loudest window's energy.
+        private static float OnsetTime(AudioClip clip)
+        {
+            if (clip == null || clip.samples == 0)
+            {
+                return 0f;
+            }
+
+            clip.LoadAudioData();
+            var data = new float[clip.samples * clip.channels];
+            if (clip.GetData(data, 0) == false)
+            {
+                return 0f;
+            }
+
+            int window = Mathf.Max(1, clip.frequency / 50) * clip.channels;
+            var energy = new List<float>();
+            float best = 0f;
+            for (int start = 0; start + window <= data.Length; start += window)
+            {
+                float sum = 0f;
+                for (int i = 0; i < window; i++)
+                {
+                    sum += data[start + i] * data[start + i];
+                }
+
+                energy.Add(sum);
+                best = Mathf.Max(best, sum);
+            }
+
+            for (int w = 0; w < energy.Count; w++)
+            {
+                if (energy[w] >= best * 0.1f)
+                {
+                    return w * (float)window / clip.channels / clip.frequency;
+                }
+            }
+
+            return 0f;
         }
 
         // A level's entry: created with these values, or refreshed (clips only) if it's there already.

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Kneel.Audio;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -6,7 +8,8 @@ using UnityEngine.Audio;
 // Spells charge in his cracks instead: from the first frame of a spell's tell, the ember cracks of whichever body he's
 // in brighten until it lands, then settle (Charge). Where a spell lands is drawn on the floor (SpellMark). The palm
 // light is the Command's (a real shadow-casting light: what its shadow covers is safe); it lights the hall, not him.
-// Sounds are slots that MasterSetup fills with the placeholder clips (TheMaster/Audio), on the SFX mixer group.
+// Sounds come from the sound bank (Audio/SFX/Master*, Colossus*: swap a sound by replacing its folder's files and running
+// Kneel/Audio/Build Sound Bank). Loops and the thunder's swell play on this object's own sources, on the SFX mixer group.
 public class BossTell : MonoBehaviour
 {
     private static readonly int GlintColorId = Shader.PropertyToID("_KneelGlintColor");
@@ -32,24 +35,31 @@ public class BossTell : MonoBehaviour
     public float chargePulse = 0.08f;
     public float chargeFade = 0.6f;
 
-    [Header("Sounds (placeholders)")]
-    public AudioClip rasp;
-    public AudioClip bell;
-    public AudioClip drone;
-    public AudioClip deepDrone;
-    public AudioClip hiss;
-    public AudioClip hum;
-    public AudioClip impact;
-    public AudioClip deflect;
-
     // Multiplies the crack glow and every tell (1 normal; the darkness wave raises it so darkness never hides a tell).
     public float EmberScale { get; set; } = 1f;
 
     // The darkness wave makes his cracks brighter (§8: the dark never hides a tell).
     public static float DarkBoost = 1f;
 
-    private AudioSource source;
+    // The thunder before a Command strike: the rumble swells over the tell, cuts out `pause` seconds before the bolt
+    // lands, and the crack is FireStrike's (ThunderCrack).
+    private const float ThunderCut = 0.07f;
+
+    private struct Cue
+    {
+        public float at;
+        public SfxId id;
+        public int clip;
+        public float skip;
+        public float volume;
+    }
+
     private AudioSource loop;
+    private AudioSource thunder;
+    private float thunderStart = -1f, thunderBuild, thunderVolume, thunderPitch;
+    private readonly List<Cue> cues = new List<Cue>();
+    private float nextHurt;
+    private bool colossus;
     private Light palmLight;
     private Renderer[] bodyRenderers;
     private MaterialPropertyBlock block;
@@ -64,22 +74,9 @@ public class BossTell : MonoBehaviour
 
     private void Awake()
     {
-        source = gameObject.AddComponent<AudioSource>();
-        source.spatialBlend = 0.6f;
-        source.playOnAwake = false;
-        source.minDistance = 6f;
-        source.maxDistance = 60f;
-        loop = gameObject.AddComponent<AudioSource>();
-        loop.spatialBlend = 0.6f;
-        loop.playOnAwake = false;
-        loop.loop = true;
-        var mixer = Resources.Load<AudioMixer>("KneelMixer");
-        AudioMixerGroup[] sfx = mixer != null ? mixer.FindMatchingGroups("SFX") : null;
-        if (sfx != null && sfx.Length > 0)
-        {
-            source.outputAudioMixerGroup = sfx[0];
-            loop.outputAudioMixerGroup = sfx[0];
-        }
+        colossus = GetComponentInParent<AshColossus>() != null;
+        loop = LoopSource(6f, 60f);
+        thunder = LoopSource(10f, 80f);
 
         bodyRenderers = GetComponentsInChildren<SkinnedMeshRenderer>();
         block = new MaterialPropertyBlock();
@@ -89,6 +86,26 @@ public class BossTell : MonoBehaviour
     }
 
     private void OnDisable() => Shader.SetGlobalVector(GlintColorId, Vector4.zero);
+
+    private AudioSource LoopSource(float minDistance, float maxDistance)
+    {
+        AudioSource s = gameObject.AddComponent<AudioSource>();
+        s.spatialBlend = 0.6f;
+        s.playOnAwake = false;
+        s.loop = true;
+        s.minDistance = minDistance;
+        s.maxDistance = maxDistance;
+        s.rolloffMode = AudioRolloffMode.Linear;
+        s.dopplerLevel = 0f;
+        AudioMixerGroup sfx = Sfx.Group(SoundGroup.SFX);
+        if (sfx != null)
+            s.outputAudioMixerGroup = sfx;
+        return s;
+    }
+
+    // Where his sounds come from: about the middle of his body.
+    private Vector3 SoundPoint => transform.position + Vector3.up * bodyHeight * 0.5f;
+    private Vector3 HeadPoint => transform.position + Vector3.up * bodyHeight * 0.85f;
 
     private Light MakeLight(string name, Transform parent, Color color, float range, bool shadows)
     {
@@ -118,12 +135,18 @@ public class BossTell : MonoBehaviour
     // Parry: the steel rasp, then the high bell. No light: the raised blade is the tell.
     public void Glint(float duration)
     {
-        Play(rasp, 0.7f);
-        Play(bell, 0.9f);
+        Sfx.Play(SfxId.MasterGlint, SoundPoint, 0.9f);
+        CueAt(SfxId.MasterBell, 0.12f, 0.8f);
     }
 
-    // Roll: an inhaled drone rises under the wind-up.
-    public void Ember(float duration) => Loop(drone, duration);
+    // A blow: its whoosh is timed so its loudest moment lands as the blade passes, `untilContact` seconds from now.
+    public void Swing(float untilContact, float volume = 1f)
+    {
+        CueAt(colossus ? SfxId.ColossusSwing : SfxId.MasterSwing, untilContact - 0.05f, volume);
+    }
+
+    // Roll: an inhaled swell rises under the wind-up and peaks as the blow lands.
+    public void Ember(float duration) => CueAt(SfxId.MasterRise, duration, 0.9f);
 
     // A spell's charge: his cracks brighten from now until it lands `duration` from now, then settle.
     public void Charge(float duration)
@@ -133,53 +156,141 @@ public class BossTell : MonoBehaviour
         chargeEnd = -1f;
     }
 
-    // The Command: ember light swells in the palm and lights the hall (hard shadows), a deep drone under it. It's lit
-    // from the first frame, so the safe shadows are drawn the whole tell, and the cracks charge with it.
-    public void Palm(float duration)
+    // The Command: ember light swells in the palm and lights the hall (hard shadows). It's lit from the first frame, so
+    // the safe shadows are drawn the whole tell, and the cracks charge with it. With `thunderPause` the sound is
+    // thunder brewing: it swells over the tell, goes quiet for `thunderPause` seconds (the ring has locked and the fire
+    // is falling), then FireStrike's crack lands. Without it (the finisher's palm) a deep drone sits under it.
+    public void Palm(float duration, float thunderPause = -1f)
     {
         palmStart = Time.time;
         palmLength = Mathf.Max(duration, 0.1f);
         palmLight.enabled = true;
         palmLight.shadows = LightShadows.Hard;
-        Loop(deepDrone, duration);
+        if (thunderPause >= 0f)
+            Thunder(duration, thunderPause);
+        else
+            Loop(SfxId.MasterHum, duration);
         Charge(duration);
     }
 
-    // Threads: a hiss as the hand flicks.
-    public void Hiss(float duration) => Play(hiss, 0.9f);
+    private void Thunder(float duration, float pause)
+    {
+        SoundEvent e = Sfx.Get(SfxId.MasterThunderBuild);
+        if (e == null || e.IsEmpty)
+            return;
+        int index = e.PickIndex();
+        thunder.clip = e.clips[index];
+        thunderVolume = e.volume;
+        thunderPitch = e.pitch;
+        thunderBuild = Mathf.Max(0.3f, duration - pause);
+        thunderStart = Time.time;
+        thunder.volume = 0f;
+        thunder.pitch = thunderPitch * 0.85f;
+        // Joined far enough in that the clip's own loudest roll arrives as the build ends (its pitch climbs, ~0.96 on average).
+        float lead = thunderBuild * thunderPitch * 0.96f;
+        thunder.time = Mathf.Clamp(e.PeakTime(index) - lead, 0f, Mathf.Max(0f, thunder.clip.length - 0.1f));
+        thunder.Play();
+    }
 
-    // The Regal Guard's low hum.
-    public void Hum(float duration) => Loop(hum, duration);
+    // Threads: a hiss as the hand flicks.
+    public void Hiss(float duration) => Sfx.Play(SfxId.MasterThreads, SoundPoint);
+
+    // The lines leave him (the Threads, the Lash).
+    public void ThreadRelease() => Sfx.Play(SfxId.MasterThreadRelease, SoundPoint);
+
+    // The Regal Guard's low hum, the Hammerfall's and the Gather's.
+    public void Hum(float duration) => Loop(SfxId.MasterHum, duration);
 
     // The Command's release.
-    public void Bell() => Play(bell, 1f);
+    public void Bell() => Sfx.Play(SfxId.MasterBell, SoundPoint);
 
     public void Deflect()
     {
-        Play(deflect, 1f);
+        // The player's own parry or block already rings; this is the Master's blade answering it.
+        Sfx.Play(SfxId.MasterBell, swordTip != null ? swordTip.position : SoundPoint, 0.5f);
         if (swordTip != null)
             HitSpark.Spawn(swordTip.position, Vector3.up, new Color(1f, 0.85f, 0.5f), 14);
     }
 
+    // The player's blow stopping on the Regal Guard: the player's own hit sound plays, so only the sparks are his.
     public void GuardSpark(Vector3 point)
     {
         HitSpark.Spawn(point, Vector3.up, new Color(1f, 0.85f, 0.5f), 18);
-        Play(deflect, 0.8f);
     }
 
     public void GuardBroken()
     {
         HitSpark.Spawn(swordTip != null ? swordTip.position : transform.position + Vector3.up * 3f, Vector3.up, new Color(1f, 0.7f, 0.3f), 40);
-        Play(impact, 1f);
+        Sfx.Play(SfxId.GuardBreak, SoundPoint);
+        Hurt(1f, true);
     }
 
-    public void Kneel() => Play(impact, 0.6f);
+    // Down on a knee (a parry, a stagger, a Topple): the weight of it, and his voice.
+    public void Kneel()
+    {
+        Sfx.Play(SfxId.MasterSlam, transform.position, 0.7f);
+        Hurt(1f, true);
+    }
 
     public void Impact(Vector3 point)
     {
         HitSpark.Spawn(point, Vector3.up, emberColor, 40);
-        Play(impact, 1f);
+        Sfx.Play(SfxId.MasterSlam, point);
     }
+
+    // A weight landing on the floor (the Cleave's blade, the Hammerfall's fists, the Leap).
+    public void Slam(Vector3 point, float volume = 1f)
+    {
+        Sfx.Play(SfxId.MasterSlam, point, volume);
+    }
+
+    // The Hammerfall's lava cracks racing out, and the burst that follows.
+    public void Cracks(Vector3 point) => Sfx.Play(SfxId.MasterCracks, point);
+
+    public void Burst(Vector3 point) => Sfx.Play(SfxId.MasterBurst, point);
+
+    // His voice when a blow hurts him. Lights come quicker than he can answer them, so he only answers every so often
+    // unless `force` (a stagger, a broken guard, the end of a phase).
+    public void Hurt(float strength = 1f, bool force = false)
+    {
+        if (force == false && Time.time < nextHurt)
+            return;
+        nextHurt = Time.time + 0.6f;
+        Sfx.Play(colossus ? SfxId.ColossusHurt : SfxId.MasterHurt, HeadPoint, Mathf.Clamp(strength, 0.3f, 1f));
+    }
+
+    // The thunder's crack, and the small bolts of the Gather's rain (FireStrike calls this as the fire lands). The crack
+    // is started at its first loud moment, so it lands on the flash and not after the clip's quiet lead-in.
+    public static void BoltLanded(Vector3 at, bool thunder)
+    {
+        if (thunder)
+        {
+            SoundEvent e = Sfx.Get(SfxId.MasterThunderStrike);
+            int clip = e != null ? e.PickIndex() : -1;
+            if (clip >= 0)
+                Sfx.PlayClip(SfxId.MasterThunderStrike, clip, at + Vector3.up, 1f, Mathf.Max(0f, e.OnsetTime(clip) - 0.02f));
+        }
+
+        Sfx.Play(SfxId.MasterBoltSmall, at, thunder ? 0.7f : 0.9f);
+    }
+
+    // Starts `id` so its loudest moment lands `untilPeak` seconds from now: a clip with a quiet lead-in is started
+    // early, and one whose peak is nearer than that is joined part-way through.
+    public void CueAt(SfxId id, float untilPeak, float volume = 1f)
+    {
+        SoundEvent e = Sfx.Get(id);
+        int clip = e != null ? e.PickIndex() : -1;
+        if (clip < 0)
+            return;
+        float wait = untilPeak - e.PeakTime(clip) / Mathf.Max(0.1f, e.pitch);
+        var cue = new Cue { id = id, clip = clip, volume = volume, skip = wait < 0f ? -wait * e.pitch : 0f, at = Time.time + Mathf.Max(0f, wait) };
+        if (wait <= 0f)
+            PlayCue(cue);
+        else
+            cues.Add(cue);
+    }
+
+    private void PlayCue(Cue cue) => Sfx.PlayClip(cue.id, cue.clip, SoundPoint, cue.volume, cue.skip);
 
     public void StopTells()
     {
@@ -187,6 +298,9 @@ public class BossTell : MonoBehaviour
         palmLight.enabled = false;
         palmLight.shadows = LightShadows.None;
         loop.Stop();
+        thunder.Stop();
+        thunderStart = -1f;
+        cues.Clear();
         // A charge cut short (a broken Gather, a stagger) settles from wherever it got to.
         if (chargeStart >= 0f)
             SettleCharge();
@@ -243,6 +357,18 @@ public class BossTell : MonoBehaviour
     {
         float scale = EmberScale * DarkBoost;
 
+        for (int i = cues.Count - 1; i >= 0; i--)
+        {
+            if (Time.time >= cues[i].at)
+            {
+                PlayCue(cues[i]);
+                cues.RemoveAt(i);
+            }
+        }
+
+        if (thunderStart >= 0f)
+            UpdateThunder();
+
         // Palm light: lit from the start of the Command's tell (the shadows are readable throughout), swelling to full.
         if (palmStart >= 0f)
         {
@@ -267,17 +393,37 @@ public class BossTell : MonoBehaviour
         }
     }
 
-    private void Play(AudioClip clip, float volume)
+    // The rumble swells (quiet, then loud, a little higher as it goes), then drops away over ThunderCut.
+    private void UpdateThunder()
     {
-        if (clip != null)
-            source.PlayOneShot(clip, volume);
+        float since = Time.time - thunderStart;
+        if (since < thunderBuild)
+        {
+            float t = since / thunderBuild;
+            thunder.volume = thunderVolume * Mathf.Lerp(0.06f, 1f, t * t);
+            thunder.pitch = thunderPitch * Mathf.Lerp(0.85f, 1.08f, t);
+            return;
+        }
+
+        float cut = (since - thunderBuild) / ThunderCut;
+        if (cut >= 1f)
+        {
+            thunder.Stop();
+            thunderStart = -1f;
+            return;
+        }
+
+        thunder.volume = thunderVolume * (1f - cut);
     }
 
-    private void Loop(AudioClip clip, float duration)
+    private void Loop(SfxId id, float duration)
     {
-        if (clip == null)
+        SoundEvent e = Sfx.Get(id);
+        if (e == null || e.IsEmpty)
             return;
-        loop.clip = clip;
+        loop.clip = e.PickClip();
+        loop.volume = e.volume;
+        loop.pitch = e.pitch;
         loop.Play();
         loop.SetScheduledEndTime(AudioSettings.dspTime + duration + 0.2f);
     }

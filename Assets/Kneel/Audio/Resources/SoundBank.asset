@@ -73,6 +73,42 @@ MonoBehaviour:
     sound: {fileID: 11400000, guid: ce05b963fbce57aa7be46f5c5f71e6eb, type: 2}
   - id: 29
     sound: {fileID: 11400000, guid: 6ddde76995e6a9d7cbdcc99ac6f5259a, type: 2}
+  - id: 30
+    sound: {fileID: 11400000, guid: 7028f41f376d0ba3fbaee82080a917b8, type: 2}
+  - id: 31
+    sound: {fileID: 11400000, guid: 195b2213ab793eb9ca6f8df1204d53b4, type: 2}
+  - id: 32
+    sound: {fileID: 11400000, guid: 02ecebbd53f40fd438870c3f5e4065d7, type: 2}
+  - id: 33
+    sound: {fileID: 11400000, guid: 2a2f14d8c91eef198b07d45bc28eb3f7, type: 2}
+  - id: 34
+    sound: {fileID: 11400000, guid: a38673eb4d7477bc2a47f007144ff8f3, type: 2}
+  - id: 35
+    sound: {fileID: 11400000, guid: 9f08d8c7cef1f9319a6e31cb616da11d, type: 2}
+  - id: 36
+    sound: {fileID: 11400000, guid: 7870e86164eeb56c984db4471aa3706a, type: 2}
+  - id: 37
+    sound: {fileID: 11400000, guid: df27aa877c851a47b806a66b4e5f2326, type: 2}
+  - id: 38
+    sound: {fileID: 11400000, guid: 0c35885f48f034b74a49a0f24d7a8595, type: 2}
+  - id: 39
+    sound: {fileID: 11400000, guid: c076542f02b048956a277bad4124ed57, type: 2}
+  - id: 40
+    sound: {fileID: 11400000, guid: eb700b56baf354e8aacc153899eb3dff, type: 2}
+  - id: 41
+    sound: {fileID: 11400000, guid: 23e79a7a07e83260ab4170299c991a63, type: 2}
+  - id: 42
+    sound: {fileID: 11400000, guid: 4107854d58ef8deee9fc39557766e66e, type: 2}
+  - id: 43
+    sound: {fileID: 11400000, guid: 8ea1147354b71b2fb8277fd4fd3f29bf, type: 2}
+  - id: 44
+    sound: {fileID: 11400000, guid: 61125084bda9b184595ad0be22b34a07, type: 2}
+  - id: 45
+    sound: {fileID: 11400000, guid: dc6acc54c3d2f5135bf890a663528685, type: 2}
+  - id: 46
+    sound: {fileID: 11400000, guid: 7f8e81b7e1353c1b2a9ad59395035691, type: 2}
+  - id: 47
+    sound: {fileID: 11400000, guid: e98bc88882916887382a6cdd423e43fe, type: 2}
   levels:
   - scene: L1_BrokenLine_Playable
     explore:

@@ -25,6 +25,15 @@ public class AshSettings : ScriptableObject
 
     public float evadeGain = 5f;
 
+    // The last level (L5, the Master) pays more: his blows are few and the fight is one long window to build the
+    // meter in. A blow that lands while he's open (a stagger or a Topple, when the player's hits take his health)
+    // pays too; that is the only fight where a hit does.
+    public float bossParryGain = 25f;
+
+    public float bossEvadeGain = 10f;
+
+    public float bossOpenHitGain = 8f;
+
     // One attack can pass through the roll on several frames; it only pays once in this long.
     public float evadeDedupWindow = 0.5f;
 
