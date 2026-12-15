@@ -125,25 +125,42 @@ namespace Kneel.EditorTools
             LoreReader reader = LoreReader.Ensure();
             foreach (LoreFragment fragment in found)
             {
-                // Where he can stand to read it: the nearest NavMesh within reach.
+                // Where he can stand to read it: the nearest NavMesh, or (in the throne room's nave and stair,
+                // which have none) the floor beside it.
                 Vector3 at = fragment.transform.position;
-                bool reachable = UnityEngine.AI.NavMesh.SamplePosition(at, out UnityEngine.AI.NavMeshHit hit, 1.6f, UnityEngine.AI.NavMesh.AllAreas);
-                Vector3 stand = reachable ? hit.position : at;
+                bool onNav = UnityEngine.AI.NavMesh.SamplePosition(at, out UnityEngine.AI.NavMeshHit hit, 1.6f, UnityEngine.AI.NavMesh.AllAreas);
+                Vector3 stand = onNav ? hit.position : at;
+                // For the picture, a step short of it on the camera's side (so the prop shows past him), if that
+                // still stands on the NavMesh within reach.
+                Vector3 toward = Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up).normalized;
+                if (onNav && UnityEngine.AI.NavMesh.SamplePosition(at - toward * 1.3f, out UnityEngine.AI.NavMeshHit near, 0.5f, UnityEngine.AI.NavMesh.AllAreas)
+                    && Vector3.ProjectOnPlane(near.position - at, Vector3.up).magnitude < 1.6f)
+                    stand = near.position;
+                bool reachable = onNav;
+                string how = onNav ? "navmesh " + Vector3.Distance(hit.position, at).ToString("F2") + " m off" : "";
+                if (onNav == false && UnityEngine.AI.NavMesh.SamplePosition(at, out hit, 20f, UnityEngine.AI.NavMesh.AllAreas) == false)
+                {
+                    // No NavMesh anywhere near: stand on the floor a step from it, away from the camera.
+                    Vector3 back = Vector3.ProjectOnPlane(at - Camera.main.transform.position, Vector3.up).normalized;
+                    Vector3 probe = at + back * 0.9f + Vector3.up * 1.5f;
+                    reachable = Physics.Raycast(probe, Vector3.down, out RaycastHit floor, 3f, ~0, QueryTriggerInteraction.Ignore) && floor.normal.y > 0.7f;
+                    stand = reachable ? floor.point : at;
+                    how = "no navmesh here, floor " + reachable;
+                }
+
                 Place(stand, at);
-                yield return 0.35f;
+                yield return 1.2f;
+                Shot("View_" + fragment.id);
+                yield return 0.1f;
                 float flat = Vector3.ProjectOnPlane(fragment.transform.position - combat.transform.position, Vector3.up).magnitude;
                 bool wasFound = fragment.Found;
                 typeof(LoreReader).GetMethod("OnInteract", Any).Invoke(reader, null);
                 yield return 0.5f;
                 bool opened = LoreReader.IsOpen && Document(reader).Entry != null && Document(reader).Entry.id == fragment.id;
                 Check(fragment.id + " reads from where he can stand", reachable && opened && fragment.Found && wasFound == false,
-                    "navmesh " + reachable + " (" + (reachable ? Vector3.Distance(hit.position, at).ToString("F2") + " m off" : "-") + "), stood " + flat.ToString("F2") + " m away, opened " + opened + ", found " + fragment.Found);
+                    how + ", stood " + flat.ToString("F2") + " m away, opened " + opened + ", found " + fragment.Found);
                 if (opened)
-                {
-                    Shot("World_" + fragment.id);
                     reader.Close();
-                }
-
                 yield return 0.3f;
             }
         }
@@ -171,6 +188,7 @@ namespace Kneel.EditorTools
             var view = journal.GetComponentInChildren<LoreDocumentView>();
             Check("and the first page beside it", view != null && view.Entry != null && view.Entry.id == "L1_02", view != null && view.Entry != null ? view.Entry.id : "none");
             Shot("Journal_1");
+            yield return 0.1f;
             yield return 0.1f;
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(rows[rows.Count - 1].gameObject);
             yield return 0.5f;
@@ -294,6 +312,9 @@ namespace Kneel.EditorTools
 
         private static void OnLog(string message, string stack, LogType type)
         {
+            // The run switches the enemies off; a gibbet's ambush still pokes its Footman's agent.
+            if (message.Contains("can only be called on an active agent"))
+                return;
             if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
                 Errors.Add(message);
         }
