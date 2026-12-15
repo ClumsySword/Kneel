@@ -293,6 +293,9 @@ public class PlayerCombatSettings : ScriptableObject
 
     public float parryPoseTime = 0.25f;
 
+    // How long Kael reels when an enemy parries his swing (PlayerCombat.Deflect).
+    public float deflectStun = 0.5f;
+
     [Header("Shield Bash Info")]
     // Block + left click. Wind-up, thrust (hits during it) and recovery, in seconds.
     public float bashWindup = 0.08f;

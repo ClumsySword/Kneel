@@ -47,6 +47,23 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     public float chaseSpeed;
     public float turnSpeed;
 
+    [Header("Engagement")]
+    // Share of EngagementDirector's budget this enemy takes while it has a turn to fight (a Footman 1, the Brute and the
+    // Fool 2). Without a turn a melee enemy waits in HoldState.
+    public float engageWeight = 1f;
+
+    // Archers: turns to shoot come from the ranged budget, and they never hold on the ring.
+    public bool rangedEngagement = false;
+
+    // How far from Kael it waits for its turn.
+    public float holdRadius = 4.5f;
+
+    public HoldState holdState { get; private set; }
+
+    // The type's chase (where a turn starts) and idle (where it goes when Kael leaves). HoldState uses them.
+    public virtual EnemyState EngageState => null;
+    public virtual EnemyState RestState => null;
+
     [SerializeField]
     private Transform[] patrolPoints;
     private int currentPatrolIndex;
@@ -82,12 +99,19 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     protected virtual void Awake()
     {
         stateMachine = new EnemyStateMachine();
+        holdState = new HoldState(this, stateMachine, "Move");
 
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponent<Animator>();
         health = GetComponent<Health>();
         health.OnDepleted += OnHealthDepleted;
         health.OnDamaged += _ => Kneel.Audio.EnemyAudio.Hurt(this);
+        // Struck while waiting its turn: it fights back now.
+        health.OnDamaged += _ =>
+        {
+            if (stateMachine.currentState == holdState)
+                EngagementDirector.ForceTurn(this, true);
+        };
         lastStepPosition = transform.position;
         poise.Reset();
 
@@ -117,7 +141,14 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
 
     protected virtual void OnEnable() => CombatPresence.Register(this);
 
-    protected virtual void OnDisable() => CombatPresence.Unregister(this);
+    protected virtual void OnDisable()
+    {
+        CombatPresence.Unregister(this);
+        EngagementDirector.Release(this);
+    }
+
+    // Asks for a turn to fight. Ranged enemies ask for one before each shot, from their own budget.
+    public bool MayEngage() => EngagementDirector.Request(this);
 
     protected virtual void Update()
     {

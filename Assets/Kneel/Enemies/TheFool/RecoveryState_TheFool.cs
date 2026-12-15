@@ -19,6 +19,9 @@ public class RecoveryState_TheFool : EnemyState
     {
         base.Enter();
 
+        // A swing done: someone waiting may get the next turn (EngagementDirector).
+        EngagementDirector.TurnDone(enemyBase);
+
         stateTimer = TheFool.recoveryTime;
         TheFool.agent.isStopped = true;
         TheFool.agent.velocity = Vector3.zero;

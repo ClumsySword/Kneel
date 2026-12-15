@@ -1821,6 +1821,9 @@ MonoBehaviour:
   moveSpeed: 1.5
   chaseSpeed: 2.5
   turnSpeed: 3
+  engageWeight: 1
+  rangedEngagement: 0
+  holdRadius: 4.5
   patrolPoints:
   - {fileID: 5921824650375398099}
   - {fileID: 5298675525048532777}
@@ -1844,6 +1847,8 @@ MonoBehaviour:
   guardDownAfterHit: 2
   guardDownAfterBreak: 3
   guardDownAfterAttack: 1
+  parriesEverything: 1
+  riposte: 1
   ambush: {fileID: 0}
   leash: {fileID: 0}
   ambushStaggerTime: 3

@@ -27,7 +27,8 @@ public struct DamageInfo
     // Ember Strike: breaks a raised guard outright, like a bash, without the bash's other effects.
     public bool breaksGuard;
 
-    // No weapon to parry, such as an arrow: a press in the parry window only blocks it.
+    // No weapon to parry, such as an arrow: a press in the parry window only blocks it. Kael's Ash (the burning
+    // blade, Ashfall) sets it too, which is what gets it past the Ashen Footman's parry.
     public bool unparryable;
 
     // How much heavier than a normal blow this lands: 1 doubles the hit-stop and shake, and it shoves the receiver.

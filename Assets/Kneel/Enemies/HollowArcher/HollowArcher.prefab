@@ -856,6 +856,9 @@ MonoBehaviour:
   moveSpeed: 1.12
   chaseSpeed: 1.456
   turnSpeed: 3
+  engageWeight: 1
+  rangedEngagement: 1
+  holdRadius: 4.5
   patrolPoints:
   - {fileID: 1122692057045823445}
   - {fileID: 9086907475257251557}
@@ -880,6 +883,7 @@ MonoBehaviour:
   knockback: 0.35
   leashRadius: 5
   giveUpTime: 4
+  backOffDistance: 3.5
 --- !u!195 &5241658585637893426
 NavMeshAgent:
   m_ObjectHideFlags: 0

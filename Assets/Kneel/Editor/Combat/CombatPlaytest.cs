@@ -11,10 +11,11 @@ namespace Kneel.EditorTools
 {
     // Scripted checks of the player-side combat rules, run in Play mode in a level with Ashen Footmen (L1):
     // stamina (free out of a fight, spent in one, refused when empty, winded sprint, the lantern's tell) and the
-    // shield bash (no damage, and repeated bashes can't hold an enemy in a stagger). Input goes through the real
+    // shield bash (no damage, and repeated bashes can't hold an enemy in a stagger), the Footman's parry, and the
+    // turn-taking of groups (CombatPlaytestAI). Input goes through the real
     // handlers as CLAUDE.md describes. `Only` runs one group ("stamina", "bash"); empty runs all. Results go to
     // Temp/CombatPlaytest.txt. Nothing is saved; the player's health is raised for the run.
-    public static class CombatPlaytest
+    public static partial class CombatPlaytest
     {
         public const string ResultPath = "Temp/CombatPlaytest.txt";
         public static string Only = "";
@@ -99,6 +100,26 @@ namespace Kneel.EditorTools
             if (Wants("bash"))
             {
                 yield return Bash();
+            }
+
+            if (Wants("parry"))
+            {
+                yield return Parry();
+            }
+
+            if (Wants("group"))
+            {
+                yield return Group("four Footmen", new[] { "Footman", "Footman", "Footman", "Footman" }, 26f);
+            }
+
+            if (Wants("brute"))
+            {
+                yield return Group("a Brute and two Footmen", new[] { "Brute", "Footman", "Footman" }, 26f);
+            }
+
+            if (Wants("archers"))
+            {
+                yield return Group("two Archers", new[] { "Archer", "Archer" }, 16f);
             }
         }
 

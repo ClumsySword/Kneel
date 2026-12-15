@@ -57,6 +57,15 @@ public class AshenFootman : Enemy, IDamageable, IParryable, IStaggerable
     // How long the shield stays down once an attack finishes: the punish window.
     public float guardDownAfterAttack = 1f;
 
+    [Header("Parry Data")]
+    // He turns every blow aside, from any side (owner, 2026-12-15). Only three things get through: a blow in his
+    // wind-up, any blow while he's staggered, and a blow that breaks guards (a shield bash, Ember Strike), which
+    // staggers him. Fire goes round him, and blinded (Ash) he can't see the blow coming.
+    public bool parriesEverything = true;
+
+    // After turning a blow aside he answers it straight away if the player is still in reach.
+    public bool riposte = true;
+
     [Header("Ambush Data")]
     // When set, the footman is out of play until this gibbet frees it.
     [SerializeField]
@@ -79,6 +88,10 @@ public class AshenFootman : Enemy, IDamageable, IParryable, IStaggerable
     public MoveState_AshenFootman moveState { get; private set; }
     public RecoveryState_AshenFootman recoveryState { get; private set; }
     public ChaseState_AshenFootman chaseState { get; private set; }
+
+    public override EnemyState EngageState => chaseState;
+    public override EnemyState RestState => idleState;
+
     public AttackState_AshenFootman attackState { get; private set; }
     public AttackState_AshenFootman sweepState { get; private set; }
     public BlockState_AshenFootman blockState { get; private set; }
@@ -90,6 +103,9 @@ public class AshenFootman : Enemy, IDamageable, IParryable, IStaggerable
     // 0..1 through the current swing's wind-up; set by the attack state. He has no colour telegraph, so Enemy.telegraph
     // stays at zero: his tell is the pose.
     public float windup { get; set; }
+
+    // Set by a parry: the block state answers with a swing when it ends.
+    public bool RiposteDue { get; set; }
 
     public bool IsDead => stateMachine.currentState == deadState;
 
@@ -206,7 +222,29 @@ public class AshenFootman : Enemy, IDamageable, IParryable, IStaggerable
             return;
         }
 
-        if (IsGuarding && HitsShield(info.direction))
+        if (parriesEverything && CanParry(info))
+        {
+            if (info.interrupts || info.breaksGuard)
+            {
+                // A bash or an Ember Strike breaks through: staggered, open to the follow-up.
+                health.ApplyDamage(info.amount);
+                Flash();
+                if (health.Current <= 0f)
+                {
+                    stateMachine.ChangeState(deadState);
+                    return;
+                }
+
+                poise.Reset();
+                Stagger(staggerTime);
+                return;
+            }
+
+            ParryBlow(info);
+            return;
+        }
+
+        if (parriesEverything == false && IsGuarding && HitsShield(info.direction))
         {
             TakeHitOnShield(info);
             return;
@@ -256,6 +294,41 @@ public class AshenFootman : Enemy, IDamageable, IParryable, IStaggerable
             return;
 
         stateMachine.ChangeState(hitState);
+    }
+
+    // Whether this blow meets his guard (parriesEverything): anything but the openings.
+    private bool CanParry(DamageInfo info)
+    {
+        EnemyState state = stateMachine.currentState;
+        // Kael's Ash gets past (owner, 2026-12-15): the burning blade and Ashfall come in unparryable.
+        if (info.unparryable || IsStaggered || state == dormantState || IsBlind)
+            return false;
+
+        bool inWindup = IsAttacking && ((AttackState_AshenFootman)state).swingStarted == false;
+        return inWindup == false;
+    }
+
+    // Turns the blow aside: faces the striker, rings the blade off the shield, sends them reeling (PlayerCombat.Deflect)
+    // and answers with a swing (BlockState, RiposteDue).
+    private void ParryBlow(DamageInfo info)
+    {
+        Vector3 toStriker = -info.direction;
+        toStriker.y = 0f;
+        if (toStriker.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(toStriker);
+
+        guardDownTimer = 0f;
+        RiposteDue = riposte;
+        Vector3 point = info.point;
+        if (info.source != null && info.source.TryGetComponent(out PlayerCombat striker))
+            striker.Deflect(gameObject, point);
+        else
+        {
+            HitSpark.Spawn(point, toStriker, new Color(1f, 0.85f, 0.4f), 20);
+            Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.Parry, point);
+        }
+
+        stateMachine.ChangeState(blockState);
     }
 
     public void OnParried(GameObject parrier)

@@ -77,6 +77,10 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
     public NoticeState_BlightedBrute noticeState { get; private set; }
     public RecoveryState_BlightedBrute recoveryState { get; private set; }
     public ChaseState_BlightedBrute chaseState { get; private set; }
+
+    public override EnemyState EngageState => chaseState;
+    public override EnemyState RestState => idleState;
+
     public AttackState_BlightedBrute attackState { get; private set; }
     public AttackState_BlightedBrute chopState { get; private set; }
     public AttackState_BlightedBrute spinState { get; private set; }

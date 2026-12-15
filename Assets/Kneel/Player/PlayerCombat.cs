@@ -828,7 +828,15 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
             breaksGuard = attack.breaksGuard,
             impact = attack.impact,
             heavy = attack == settings.heavyAttack,
+            // The Ashen Sword's fire can't be turned aside (it gets past the Footman's parry).
+            unparryable = SwordDamageMultiplier > 1f,
         });
+
+        // Turned aside (Deflect did the sparks, the sound and the recoil).
+        if (deflectedFrame == Time.frameCount)
+        {
+            return;
+        }
 
         float weight = 1f + attack.impact;
         bool bit = targetHealth == null || targetHealth.Current < healthBefore;
@@ -1208,6 +1216,39 @@ public class PlayerCombat : MonoBehaviour, IDamageable, Kneel.Core.ICarriedState
 
         IsBlocking = shouldBlock;
         animator.CrossFadeInFixedTime(IsBlocking ? "Block" : "ArmedIdle", 0.12f, upperBodyLayer);
+    }
+
+    private int deflectedFrame = -1;
+
+    // The last time an enemy turned his blade aside.
+    public float LastDeflectedTime { get; private set; } = -999f;
+
+    public event System.Action<GameObject> Deflected;
+
+    // An enemy parried his swing (the Ashen Footman turns aside every blow outside his wind-up): the blade rings off,
+    // the swing ends and he reels for deflectStun, open to the answer. A plunging air attack just loses its hit.
+    public void Deflect(GameObject by, Vector3 point)
+    {
+        if (IsDead == true || State != CombatState.Attacking)
+        {
+            return;
+        }
+
+        deflectedFrame = Time.frameCount;
+        LastDeflectedTime = Time.time;
+        equipment.SwordHitbox.End();
+        Vector3 away = transform.position - (by != null ? by.transform.position : transform.position + transform.forward);
+        away.y = 0f;
+        HitSpark.Spawn(point, away.normalized, new Color(1f, 0.85f, 0.4f), 26);
+        Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.Parry, point);
+        HitStop.Freeze(settings.parryHitStop * 0.6f);
+        Shake(settings.hitShake * 1.2f);
+        Deflected?.Invoke(by);
+
+        if (airborne == false)
+        {
+            StartHitStun(settings.deflectStun, "HitReact");
+        }
     }
 
     // For dev tools (MasterDevTool): nothing lands on the player at all, as if they weren't there.

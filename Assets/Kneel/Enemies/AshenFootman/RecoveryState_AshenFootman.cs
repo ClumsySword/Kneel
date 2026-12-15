@@ -18,6 +18,9 @@ public class RecoveryState_AshenFootman : EnemyState
     {
         base.Enter();
 
+        // A swing done: someone waiting may get the next turn (EngagementDirector).
+        EngagementDirector.TurnDone(enemyBase);
+
         ashenFootman.agent.isStopped = true;
     }
 
