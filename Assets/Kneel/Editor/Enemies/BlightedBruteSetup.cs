@@ -42,7 +42,9 @@ namespace Kneel.EditorTools
         private const float SpinHit = 1.15f;
 
         // Clip seconds of each blow of Dual Weapon Combo, played whole: where a blade crosses in front of him at full stretch.
-        private static readonly float[] ComboHits = { 0.74f, 1.1f, 1.87f, 2.63f, 3.09f };
+        // The clip has a fifth stretch at 3.09 s, as both arms are drawn back after the last blow: it lands on a player
+        // while he winds up, so it is no blow and has no hit.
+        private static readonly float[] ComboHits = { 0.74f, 1.1f, 1.87f, 2.63f };
         private const float ComboEnd = 3.6f;
 
         // Slowed so the wind-ups are the ones in BlightedBrute: three times the Combat Feel Spec's 300 ms.
@@ -221,10 +223,10 @@ namespace Kneel.EditorTools
                 brute.comboPoiseDamage = 18f;
 
                 // The cooldown after each blow, from the end of its clip: with the follow-through, about 2.7 s of opening, which a heavy pressed as he stops can land in.
-                brute.swingRecovery = 1.9f;
-                brute.chopRecovery = 1.7f;
-                brute.spinRecovery = 1.5f;
-                brute.comboRecovery = 2.1f;
+                brute.swingRecovery = 0.95f;
+                brute.chopRecovery = 0.85f;
+                brute.spinRecovery = 0.75f;
+                brute.comboRecovery = 1.05f;
                 brute.comboAdvanceSpeed = 1.15f;
 
                 // Two heavies (70 each) or two bashes (25 × 2.4) break it, and four lights don't. It holds a bash for

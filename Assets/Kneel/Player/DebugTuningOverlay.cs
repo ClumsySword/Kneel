@@ -432,6 +432,9 @@ public class DebugTuningOverlay : MonoBehaviour
             s.foolKill = Slider("Fool kill", s.foolKill, 0f, 100f);
             s.parryGain = Slider("Parry", s.parryGain, 0f, 50f);
             s.evadeGain = Slider("Roll-through", s.evadeGain, 0f, 30f);
+            s.bossParryGain = Slider("L5 parry", s.bossParryGain, 0f, 50f);
+            s.bossEvadeGain = Slider("L5 roll-through", s.bossEvadeGain, 0f, 30f);
+            s.bossOpenHitGain = Slider("L5 hit while open", s.bossOpenHitGain, 0f, 30f);
             s.castBufferTime = Slider("Cast buffer", s.castBufferTime, 0f, 1f);
 
             s.ashenSwordDuration = Slider("Ashen Sword time", s.ashenSwordDuration, 1f, 30f);

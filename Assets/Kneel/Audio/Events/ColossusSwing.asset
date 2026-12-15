@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: ColossusSwing
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: f661ea9807813bf94a78f08369a816db, type: 3}
+  - {fileID: 8300000, guid: b3ee584434e02f34eb5928702aa9606b, type: 3}
+  - {fileID: 8300000, guid: f6e499dd983cace0b8a84fd1d50d5af9, type: 3}
+  volume: 1
+  volumeSpread: 0.1
+  pitch: 0.8
+  pitchSpread: 0.05
+  group: 0
+  spatial: 0.8
+  minDistance: 2
+  maxDistance: 60
+  cooldown: 0.05
+  peakTimes:
+  - 0.75
+  - 2.27
+  - 0.37
+  onsetTimes:
+  - 0.52
+  - 0.18
+  - 0.14

@@ -38,7 +38,12 @@ namespace Kneel.Audio
             return bank != null ? bank.Get(id) : null;
         }
 
-        public static AudioSource Play(SoundEvent sound, Vector3 position, float volumeScale = 1f, bool flat = false)
+        // Plays clip `clipIndex` of the event (from SoundEvent.PickIndex) instead of picking one.
+        // `startTime` skips that many seconds into the clip.
+        public static AudioSource PlayClip(SfxId id, int clipIndex, Vector3 position, float volumeScale = 1f, float startTime = 0f) =>
+            Play(Get(id), position, volumeScale, false, clipIndex, startTime);
+
+        public static AudioSource Play(SoundEvent sound, Vector3 position, float volumeScale = 1f, bool flat = false, int clipIndex = -1, float startTime = 0f)
         {
             if (sound == null || sound.IsEmpty || volumeScale <= 0f)
             {
@@ -52,7 +57,7 @@ namespace Kneel.Audio
             }
 
             sound.lastPlayed = now;
-            AudioClip clip = sound.PickClip();
+            AudioClip clip = clipIndex >= 0 && clipIndex < sound.clips.Length ? sound.clips[clipIndex] : sound.PickClip();
             if (clip == null)
             {
                 return null;
@@ -67,7 +72,13 @@ namespace Kneel.Audio
             source.spatialBlend = flat ? 0f : sound.spatial;
             source.minDistance = sound.minDistance;
             source.maxDistance = sound.maxDistance;
+            source.time = Mathf.Clamp(startTime, 0f, Mathf.Max(0f, clip.length - 0.05f));
             source.Play();
+            if (sound.tailAfter > 0f)
+            {
+                SfxTail.Limit(source, source.time + sound.tailAfter * Mathf.Max(0.1f, source.pitch), sound.tailFade * Mathf.Max(0.1f, source.pitch));
+            }
+
             return source;
         }
 

@@ -29,6 +29,14 @@ public abstract class MasterBody : Enemy, IHallBoss
 
     public bool Engaged { get; protected set; }
 
+    // One of the player's blows landed while he was open to damage (staggered, or toppled): the Ash meter pays for it.
+    public static event System.Action<Vector3> OpenHit;
+
+    protected void NotifyOpenHit(DamageInfo info)
+    {
+        OpenHit?.Invoke(info.point != Vector3.zero ? info.point : transform.position + Vector3.up * 2f);
+    }
+
     public abstract bool IsDead { get; }
 
     public abstract void HazardHit(float damage, float stagger);

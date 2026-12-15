@@ -739,9 +739,31 @@ namespace Kneel.EditorTools
             yield return ResetFight(Centre);
             yield return Start(MasterP1.MoveKind.Command, 3.5f);
             float tell = Move.Tell;
-            yield return Filmstrip("Command", tell);
+            yield return CommandFilmstrip(tell);
             ReportBlow("Command", tell, 99f, S.commandDamage);
             yield return FollowUp();
+        }
+
+        // The Command's dodge cue, frame by frame (it has to read with the sound off): the countdown, the ring closing
+        // in, the lock, the fire falling, the strike. Run it with Time.captureFramerate set, so the screenshots' cost
+        // doesn't move the frames.
+        private static IEnumerator CommandFilmstrip(float tell)
+        {
+            float lockAt = tell - S.commandLock;
+            var frames = new (string name, float at)[]
+            {
+                ("a_follow", lockAt - 1.5f),
+                ("b_warn", lockAt - 0.7f),
+                ("c_close", lockAt - 0.12f),
+                ("d_lock", lockAt + 0.05f),
+                ("e_fall", tell - 0.05f),
+                ("f_strike", tell + 0.07f),
+            };
+            foreach ((string name, float at) in frames)
+            {
+                yield return (Func<bool>)(() => Move == null || Move.SinceStart >= at);
+                Shot("Command_" + name);
+            }
         }
 
         private static IEnumerator CommandFar()

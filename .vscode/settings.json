@@ -70,7 +70,7 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "Kneel-Game.slnx",
+    "dotnet.defaultSolution": "Kneel.slnx",
     "dotnet.backgroundAnalysis.analyzerDiagnosticsScope": "openFiles",
     "dotnet.backgroundAnalysis.compilerDiagnosticsScope": "openFiles",
     "files.watcherExclude": {

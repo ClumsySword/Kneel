@@ -299,6 +299,7 @@ public class MasterStaggerState : EnemyState
         master.Stop();
         master.SetLeftArmRest(true);
         master.bossTell?.StopTells();
+        master.bossTell?.Kneel();
         master.SetMoveSpeed(master.kneelDownLength / DownTime);
         master.anim.CrossFadeInFixedTime("StaggerDown", 0.06f, 0, 0f);
     }
@@ -416,6 +417,7 @@ public class MasterFallenState : EnemyState
         master.Stop();
         master.SetLeftArmRest(false);
         master.bossTell?.StopTells();
+        master.bossTell?.Kneel();
         master.anim.CrossFadeInFixedTime("Fallen", 0.1f, 0, 0f);
     }
 }

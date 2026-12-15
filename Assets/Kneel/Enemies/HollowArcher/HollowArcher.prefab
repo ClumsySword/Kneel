@@ -842,6 +842,7 @@ MonoBehaviour:
   attackReach: 1.1
   attackRadius: 0.8
   attackPoiseDamage: 30
+  attackImpact: 0
   attackFacingAngle: 15
   playerMask:
     serializedVersion: 2
@@ -861,7 +862,7 @@ MonoBehaviour:
   - {fileID: 2012502415289945646}
   - {fileID: 1973000661319902361}
   fireRate: 0.3
-  arrowSpeed: 14
+  arrowSpeed: 18
   arrowRange: 25
   arrowPrefab: {fileID: 8559906936749999208, guid: 1043d28daaec28618a591932d804f77f, type: 3}
   shootPoint: {fileID: 3676352339612377666}

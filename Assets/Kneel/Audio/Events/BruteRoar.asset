@@ -23,3 +23,7 @@ MonoBehaviour:
   minDistance: 2
   maxDistance: 50
   cooldown: 1
+  peakTimes:
+  - 1.01
+  onsetTimes:
+  - 0.28

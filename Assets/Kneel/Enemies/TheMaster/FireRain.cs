@@ -64,7 +64,7 @@ public class FireRain : MonoBehaviour
             {
                 d.falling = true;
                 d.ring.Lock();
-                FireStrike.Begin(S, d.at, S.rainRadius, FallTime);
+                FireStrike.Begin(S, d.at, S.rainRadius, FallTime, thunder: false);
             }
 
             if (now >= d.lands)
@@ -86,7 +86,7 @@ public class FireRain : MonoBehaviour
             at = owner.player.position;
         else
             at = RandomPoint();
-        drops.Add(new Drop { at = at, lands = Time.time + S.rainTell, ring = EmberRing.Spawn(S.emberMaterial, at, owner.transform.position, S.rainRadius, S.rainTell) });
+        drops.Add(new Drop { at = at, lands = Time.time + S.rainTell, ring = EmberRing.Spawn(S.emberMaterial, at, owner.transform.position, S.rainRadius, S.rainTell, FallTime, false) });
     }
 
     // Somewhere on the arena floor, clear of him and of the strikes already marked.

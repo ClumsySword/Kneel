@@ -30,6 +30,10 @@ public class HollowArcher : Enemy, IDamageable, IStaggerable
     // The arrow that shows in the hand from the quiver to the release.
     public Transform heldArrow;
 
+    // The bow's creak while it is drawn (AttackState_HollowArcher starts it).
+    [System.NonSerialized]
+    public AudioSource drawCreak;
+
     // Seconds into the shot at which the hand is at the quiver. The ArrowDrawn event is on the same moment.
     public float reachTime = 0.21f;
 
@@ -263,6 +267,13 @@ public class HollowArcher : Enemy, IDamageable, IStaggerable
     // Puts everything back when a shot ends, however it ended.
     public void EndShot()
     {
+        // The draw creak stops with the shot: at the release (the bow's own sound takes over) or when it's broken.
+        if (drawCreak != null)
+        {
+            drawCreak.Stop();
+            drawCreak = null;
+        }
+
         heldArrow.gameObject.SetActive(false);
         bowString.Release();
     }

@@ -74,6 +74,13 @@ namespace Kneel.Audio
                 {
                     loaded = true;
                     current = Resources.Load<SoundBank>("SoundBank");
+
+                    // The asset outlives Play mode (no domain reload), so a lookup built before the bank was rebuilt
+                    // would still be missing the new sounds.
+                    if (current != null)
+                    {
+                        current.lookup = null;
+                    }
                 }
 
                 return current;

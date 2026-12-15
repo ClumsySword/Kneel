@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc492a5adf6379d4dbfe53c9488ceec6, type: 3}
+  m_Name: MasterHum
+  m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
+  clips:
+  - {fileID: 8300000, guid: e2b77f5fd42c8a87384586f616c02e4f, type: 3}
+  - {fileID: 8300000, guid: 8d7328abf60360480a4a3e9a9f4368d4, type: 3}
+  volume: 0.6
+  volumeSpread: 0.1
+  pitch: 1
+  pitchSpread: 0
+  group: 0
+  spatial: 0.6
+  minDistance: 2
+  maxDistance: 50
+  cooldown: 0.2
+  peakTimes:
+  - 0.05
+  - 7.01
+  onsetTimes:
+  - 0
+  - 0.06

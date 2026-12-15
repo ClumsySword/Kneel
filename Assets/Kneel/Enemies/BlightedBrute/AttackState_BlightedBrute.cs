@@ -12,6 +12,9 @@ public class AttackState_BlightedBrute : EnemyState
     // How long he stands open once the clip ends.
     private readonly float recoveryTime;
 
+    // His arm is furthest back about this long before the blow lands (measured from the cleaver's path).
+    private const float WindupPeakBeforeHit = 0.4f;
+
     private float elapsed;
 
     // Set by the AttackHit animation event. After this the swing is committed and can't be interrupted.
@@ -19,6 +22,16 @@ public class AttackState_BlightedBrute : EnemyState
 
     // How many blows of this attack have come so far.
     private int blowsDealt;
+
+    // The whoosh of the next blow: which clip, and how long before the blow it has to start to peak as the blade passes.
+    // The wind-up sound of the attack's first blow: his arm draws back, and the strain peaks at the back of the draw.
+    private int windupClip;
+    private float windupStart;
+    private float windupSkip;
+
+    private int cuedBlows;
+    private int cueClip;
+    private float cueLead;
 
     public AttackState_BlightedBrute(
         Enemy enemyBase,
@@ -49,6 +62,11 @@ public class AttackState_BlightedBrute : EnemyState
         swingStarted = false;
         blowsDealt = 0;
         elapsed = 0f;
+        cuedBlows = 0;
+        windupClip = Kneel.Audio.EnemyAudio.PickWindupCue(hitTimes[0] - WindupPeakBeforeHit, out windupStart);
+        windupSkip = Mathf.Max(0f, -windupStart);
+        windupStart = Mathf.Max(0f, windupStart);
+        cueClip = Kneel.Audio.EnemyAudio.PickSwingCue(out cueLead);
 
         // Straight into the clip. A transition still blending out of Recovery can't be interrupted, so the bool alone
         // starts the swing late and the hit no longer lands where the wind-up says.
@@ -59,6 +77,20 @@ public class AttackState_BlightedBrute : EnemyState
     {
         base.Update();
         elapsed += Time.deltaTime;
+
+        if (windupClip >= 0 && elapsed >= windupStart)
+        {
+            Kneel.Audio.EnemyAudio.PlayWindupCue(blightedBrute, windupClip, windupSkip);
+            windupClip = -1;
+        }
+
+        // Each blow's whoosh starts as the swing does, not when the blade lands (the clips have a lead-in of silence).
+        if (cuedBlows < hitTimes.Length && elapsed >= hitTimes[cuedBlows] - cueLead)
+        {
+            Kneel.Audio.EnemyAudio.PlaySwingCue(blightedBrute, cueClip);
+            cuedBlows++;
+            cueClip = Kneel.Audio.EnemyAudio.PickSwingCue(out cueLead);
+        }
 
         // Track the player up to the last moment he could still change his mind about the next blow.
         if (blowsDealt < hitTimes.Length && elapsed < hitTimes[blowsDealt] - blightedBrute.commitTime)

@@ -13,8 +13,9 @@ MonoBehaviour:
   m_Name: TellBrute
   m_EditorClassIdentifier: Assembly-CSharp::Kneel.Audio.SoundEvent
   clips:
-  - {fileID: 8300000, guid: 0e7f113259fc411c8a6dafb7744a3838, type: 3}
-  volume: 0.85
+  - {fileID: 8300000, guid: 1c20f9efdbb690df68445b2893961511, type: 3}
+  - {fileID: 8300000, guid: 030d973f79fcde3b8a089a42f32f5ac3, type: 3}
+  volume: 0.7
   volumeSpread: 0.1
   pitch: 1
   pitchSpread: 0.06
@@ -23,3 +24,9 @@ MonoBehaviour:
   minDistance: 2
   maxDistance: 40
   cooldown: 0.3
+  peakTimes:
+  - 0.31
+  - 1.07
+  onsetTimes:
+  - 0.08
+  - 0.58

@@ -404,7 +404,15 @@ public class MasterP1 : MasterBody, IDamageable, IParryable, IStaggerable
         if (open || info.isEnvironmental)
             health.ApplyDamage(amount);
         if (info.isEnvironmental == false)
+        {
             Flash();
+            // He only feels it while he's open (the rest fills his stagger meter, and he doesn't flinch).
+            if (open)
+            {
+                bossTell?.Hurt(info.heavy ? 1f : 0.6f);
+                NotifyOpenHit(info);
+            }
+        }
 
         if (health.Current <= 0f)
         {
@@ -449,6 +457,7 @@ public class MasterP1 : MasterBody, IDamageable, IParryable, IStaggerable
 
         health.ApplyDamage(damage);
         Flash();
+        bossTell?.Hurt(0.8f);
         if (health.Current <= 0f)
         {
             stateMachine.ChangeState(fallenState);
