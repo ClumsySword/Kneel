@@ -26,6 +26,13 @@ public class ChaseState_BlightedBrute : EnemyState
     {
         base.Update();
 
+        // No turn to fight yet: wait on the ring (HoldState).
+        if (blightedBrute.MayEngage() == false)
+        {
+            stateMachine.ChangeState(blightedBrute.holdState);
+            return;
+        }
+
         // In range: stop and turn to the player, and only start the attack once facing them.
         if (blightedBrute.PlayerInAttackRange())
         {

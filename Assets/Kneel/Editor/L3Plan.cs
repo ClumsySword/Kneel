@@ -462,9 +462,9 @@ namespace Kneel.EditorTools
 
         public static readonly List<Spawn> Spawns = new List<Spawn>
         {
-            S("E1", Kneel.Markers.EnemyType.Fool, 64.5f, 117f, "Standing", "In the field"),
+            S("E1", Kneel.Markers.EnemyType.Footman, 64.5f, 117f, "Standing", "In the field"),
             S("E2", Kneel.Markers.EnemyType.Brute, 114.5f, 131f, "Circling", "Aggro when the player steps onto F11. Leash: F11"),
-            S("E3", Kneel.Markers.EnemyType.Fool, 110.5f, 211f, "In the east row"),
+            S("E3", Kneel.Markers.EnemyType.Footman, 110.5f, 211f, "In the east row"),
             S("E3", Kneel.Markers.EnemyType.Crossbowman, 106.5f, 227f, "Standing", "At the bridge foot"),
             S("G", Kneel.Markers.EnemyType.Footman, 158.5f, 251f, "On the gibbet", "Woken by that gibbet. Leash: the mud volume"),
             S("E4", Kneel.Markers.EnemyType.Brute, 176.5f, 277f, "At the well", "Leash: F23"),

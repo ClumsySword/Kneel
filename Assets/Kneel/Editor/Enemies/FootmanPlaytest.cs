@@ -541,9 +541,12 @@ namespace Kneel.EditorTools
             typeof(PlayerCombat).GetField("blockHeld", Any).SetValue(combat, false);
         }
 
+        // Owner, 2026-12-15: he parries every blow outside his wind-up, from any side. What used to be the punish
+        // windows (after a rolled overhead, in his recovery) and the shield's weak spots (a heavy, his back) are all
+        // turned aside now, and Kael reels.
         private static IEnumerator RollThrough()
         {
-            Note("--- roll through the overhead, then hit twice");
+            Note("--- roll through the overhead, then counter (parried)");
             Place(1.3f, 0f);
             yield return (Func<bool>)(() => footman.stateMachine.currentState == footman.attackState);
             float attackStart = Now;
@@ -560,74 +563,60 @@ namespace Kneel.EditorTools
             Check("the roll's i-frames beat the overhead", lastPlayerDamageTime <= before, "");
             Note("player free " + (Now - attackStart).ToString("F2") + " s after the swing began, " + Vector3.Distance(playerRoot.position, footman.transform.position).ToString("F2") + " m from him");
 
-            yield return HitTwice(1.15f);
+            yield return Turned("a counter after the roll", "OnStrikePressed", 1.15f);
         }
 
         private static IEnumerator PunishFromFront()
         {
-            Note("--- dodge the overhead by stepping back, then hit twice from the front");
+            Note("--- step back from the overhead, then swing into his recovery (parried)");
             Place(1.3f, 0f);
             yield return (Func<bool>)(() => footman.stateMachine.currentState == footman.attackState);
             yield return 0.7f;
             Place(2.2f, 0f);
             yield return 0.2f;
-            Place(1.15f, 0f);
-            Check("shield is down in the recovery", footman.IsGuarding == false, "");
-            yield return HitTwice(1.15f);
+            yield return Turned("a swing into his recovery", "OnStrikePressed", 1.15f);
         }
 
-        // Face him, then the two-slash combo. The second slash is queued through the same button.
-        private static IEnumerator HitTwice(float distance)
+        // A blow he should turn aside: no health or poise lost, Kael reels.
+        private static IEnumerator Turned(string what, string handler, float distance)
         {
+            yield return (Func<bool>)(() => combat.State == PlayerCombat.CombatState.Armed);
             float health = footman.health.Current;
+            float poise = footman.poise.Current;
+            float deflected = combat.LastDeflectedTime;
             Vector3 toPlayer = playerRoot.position - footman.transform.position;
             toPlayer.y = 0f;
             PlaceAt(footman.transform.position + toPlayer.normalized * distance);
 
             // A teleport leaves the player ungrounded for a frame, and a strike in the air is the air attack.
             yield return 0.05f;
-            Press("OnStrikePressed");
-            yield return 0.4f;
-            Press("OnStrikePressed");
-            yield return 1.5f;
-
-            float dealt = health - footman.health.Current;
-            Check("both hits land", dealt >= 20f + 12f - 0.01f, dealt.ToString("F1") + " of 32 (he's in " + footman.stateMachine.currentState.GetType().Name + ")");
+            float pressed = Now;
+            Press(handler);
+            yield return (Func<bool>)(() => combat.LastDeflectedTime > deflected || Now - pressed > 2f);
+            Check(what + " is parried", combat.LastDeflectedTime > deflected && Mathf.Approximately(footman.health.Current, health) && footman.poise.Current >= poise - 0.01f,
+                "deflected " + (combat.LastDeflectedTime > deflected) + ", health " + health.ToString("F0") + " -> " + footman.health.Current.ToString("F0") + ", poise " + poise.ToString("F0") + " -> " + footman.poise.Current.ToString("F0"));
+            Check("Kael reels", combat.State == PlayerCombat.CombatState.HitStun, combat.State.ToString());
+            yield return (Func<bool>)(() => combat.State == PlayerCombat.CombatState.Armed);
+            yield return 1.2f;
         }
 
         private static IEnumerator LightsOnShield()
         {
-            Note("--- light hits on the raised shield");
+            Note("--- a light from the front (parried)");
             footman.attackRange = 0f;
             Place(1.2f, 0f);
-            yield return (Func<bool>)(() => footman.IsGuarding && footman.stateMachine.currentState == footman.chaseState);
+            yield return (Func<bool>)(() => footman.stateMachine.currentState == footman.chaseState);
             Shot("Guard");
-            float health = footman.health.Current;
-            float poise = footman.poise.Current;
-
-            yield return 0.05f;
-            Press("OnStrikePressed");
-
-            // Waits on the poise, not the state: an editor hitch can step right over a 0.45 s state.
-            yield return (Func<bool>)(() => footman.poise.Current < poise - 1f);
-            Shot("Blocked");
-            Check("shield takes the hit", Mathf.Approximately(footman.health.Current, health), "health " + footman.health.Current);
-            Check("a blocked hit costs half its poise", Mathf.Abs(poise - footman.poise.Current - 10f) < 0.5f, (poise - footman.poise.Current).ToString("F1"));
-            Check("he recoils and keeps his guard", footman.IsGuarding, footman.stateMachine.currentState.GetType().Name);
-            yield return 1.2f;
+            yield return Turned("a light", "OnStrikePressed", 1.2f);
         }
 
         private static IEnumerator HeavyOnShield()
         {
-            Note("--- heavy on the raised shield");
+            Note("--- a heavy from the front (parried)");
             footman.attackRange = 0f;
             Place(1.5f, 0f);
-            yield return (Func<bool>)(() => footman.IsGuarding && footman.stateMachine.currentState == footman.chaseState);
-            Press("OnHeavyPressed");
-            yield return (Func<bool>)(() => footman.IsStaggered);
-            Check("a heavy breaks the guard", footman.IsStaggered, footman.stateMachine.currentState.GetType().Name);
-            Check("a guard-breaking heavy deals its damage", footman.health.Current < footman.health.Max, footman.health.Current.ToString("F1"));
-            yield return 2f;
+            yield return (Func<bool>)(() => footman.stateMachine.currentState == footman.chaseState);
+            yield return Turned("a heavy", "OnHeavyPressed", 1.5f);
         }
 
         private static IEnumerator Bash()
@@ -661,23 +650,14 @@ namespace Kneel.EditorTools
 
         private static IEnumerator HitFromBehind()
         {
-            Note("--- hit from behind, past the shield");
+            Note("--- a hit from behind (he turns and parries)");
             footman.attackRange = 0f;
-            footman.turnSpeed = 0f;
-            footman.agent.updateRotation = false;
             Place(-1f, 0f);
-            yield return (Func<bool>)(() => footman.IsGuarding && footman.stateMachine.currentState == footman.chaseState);
-
-            float health = footman.health.Current;
-            Press("OnStrikePressed");
-            yield return (Func<bool>)(() => footman.health.Current < health);
-            float landed = Now;
-            Check("a hit from behind goes past the shield", health - footman.health.Current >= 11.9f, (health - footman.health.Current).ToString("F1"));
-            Check("guard drops after a hit lands", footman.IsGuarding == false, "");
-            Shot("GuardDown");
-            yield return (Func<bool>)(() => footman.IsGuarding);
-            float back = Now - landed;
-            Check("guard returns after a couple of seconds", Mathf.Abs(back - footman.guardDownAfterHit) < 0.3f, back.ToString("F2") + " s");
+            yield return (Func<bool>)(() => footman.stateMachine.currentState == footman.chaseState);
+            yield return Turned("a hit from behind", "OnStrikePressed", 1.1f);
+            Vector3 toPlayer = playerRoot.position - footman.transform.position;
+            toPlayer.y = 0f;
+            Check("he turned to face it", Vector3.Angle(footman.transform.forward, toPlayer) < 30f, Vector3.Angle(footman.transform.forward, toPlayer).ToString("F0") + " deg");
         }
 
         private static IEnumerator AttackOrder()
@@ -763,32 +743,24 @@ namespace Kneel.EditorTools
             yield return 2.4f;
         }
 
+        // His openings kill him: a light in his wind-up (doubled on his poise) staggers him, and the combo on the stagger
+        // (critical) finishes his 50.
         private static IEnumerator TwoLightsAndHeavy()
         {
-            Note("--- design note: 2 light hits + 1 heavy, from behind so the shield stays out of it");
-            footman.attackRange = 0f;
-            footman.turnSpeed = 0f;
-            footman.agent.updateRotation = false;
-            footman.poise.maxPoise = 1000f;
-            footman.poise.Reset();
-
-            Place(-1f, 0f);
-            yield return 0.8f;
+            Note("--- a light in his wind-up, then the combo on the stagger");
+            Place(1.35f, 0f);
+            yield return (Func<bool>)(() => footman.IsAttacking && footman.windup < 0.1f);
+            Place(1.35f, 0f);
+            Press("OnStrikePressed");
+            yield return (Func<bool>)(() => footman.IsStaggered || footman.health.Current < footman.health.Max);
+            Check("a wind-up hit staggers him", footman.IsStaggered, footman.stateMachine.currentState.GetType().Name + ", health " + footman.health.Current.ToString("F0"));
+            yield return (Func<bool>)(() => combat.State == PlayerCombat.CombatState.Armed);
+            Place(1.2f, 0f);
+            Press("OnStrikePressed");
+            yield return 0.4f;
             Press("OnStrikePressed");
             yield return 1.6f;
-            float afterFirst = footman.health.Current;
-
-            Place(-1f, 0f);
-            Press("OnStrikePressed");
-            yield return 1.6f;
-            float afterSecond = footman.health.Current;
-            Check("still standing after two lights", footman.IsDead == false, afterFirst.ToString("F1") + " then " + afterSecond.ToString("F1"));
-
-            Place(-1.3f, 0f);
-            Press("OnHeavyPressed");
-            yield return 2.2f;
-            Check("the heavy finishes him", footman.IsDead, "health " + footman.health.Current.ToString("F1"));
-            footman.poise.maxPoise = 30f;
+            Check("the combo on the stagger finishes him", footman.IsDead, "health " + footman.health.Current.ToString("F1"));
             yield return 2.4f;
         }
 

@@ -71,6 +71,8 @@ public class PlayerLantern : MonoBehaviour
     private Vector3[] capsuleEnds;
 
     private float flickerSeed;
+    private PlayerStamina stamina;
+    private PlayerCombatSettings combatSettings;
 
     // The light's local position on the lantern, and its smoothed offset from the hook (in the body's space,
     // so turning carries the light round instead of it cutting through the body to catch up).
@@ -79,6 +81,25 @@ public class PlayerLantern : MonoBehaviour
     private bool lightPlaced = false;
 
     public PlayerLanternSettings Settings => settings;
+
+    // Where the flame is, in world space (a kindled shrine's spark leaves from here).
+    public Vector3 FlamePosition => transform.TransformPoint(lightOffsetOnLantern);
+
+    private float kindleStart = -999f;
+    private float kindleLength = 1f;
+
+    // Kindling a shrine (ShrineFire): the lantern swings out toward it and its flame flares, then gutters as the
+    // spark leaves.
+    public void Kindle(Vector3 toward, float seconds)
+    {
+        kindleStart = Time.time;
+        kindleLength = Mathf.Max(0.1f, seconds);
+        Vector3 push = Vector3.ProjectOnPlane(toward - bobPosition, Vector3.up);
+        if (simulating && push.sqrMagnitude > 0.0001f)
+        {
+            bobVelocity += push.normalized * 1.3f;
+        }
+    }
 
     private void Awake()
     {
@@ -309,6 +330,35 @@ public class PlayerLantern : MonoBehaviour
     {
         float noise = Mathf.PerlinNoise(Time.time * settings.flickerSpeed, flickerSeed) * 2f - 1f;
         float flicker = 1f + noise * settings.flickerAmount;
+
+        // Stamina (in a fight): the flame shrinks and gutters as he tires, and sputters when he's too spent to act.
+        if (stamina == null)
+        {
+            stamina = GetComponentInParent<PlayerStamina>();
+            combatSettings = stamina != null ? stamina.GetComponent<PlayerCombat>()?.Settings : null;
+        }
+
+        if (stamina != null && combatSettings != null)
+        {
+            float strain = stamina.Strain;
+            float gutter = Mathf.PerlinNoise(Time.time * settings.flickerSpeed * 2.7f, flickerSeed + 31f) * 2f - 1f;
+            flicker *= 1f - combatSettings.staminaLanternDim * strain * strain;
+            flicker *= 1f + gutter * 0.35f * strain;
+            float sputter = (Time.time - stamina.LastRefusedTime) / 0.35f;
+            if (sputter >= 0f && sputter < 1f)
+            {
+                flicker *= Mathf.Lerp(0.15f, 1f, sputter * sputter);
+            }
+
+            flicker = Mathf.Max(0.05f, flicker);
+        }
+
+        float kindle = (Time.time - kindleStart) / kindleLength;
+        if (kindle >= 0f && kindle < 1f)
+        {
+            // Swells as he offers it, dips as the spark goes.
+            flicker *= kindle < 0.45f ? 1f + 1.4f * Mathf.Sin(Mathf.PI * kindle / 0.45f * 0.5f) : Mathf.Lerp(0.55f, 1f, (kindle - 0.45f) / 0.55f);
+        }
 
         if (lanternLight != null)
         {

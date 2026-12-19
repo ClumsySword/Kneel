@@ -734,6 +734,82 @@ namespace Kneel.EditorTools
             return tree;
         }
 
+        // Circling (HoldState): a 2D freeform directional tree of the player's sword-and-shield walks, forward, back and
+        // the four diagonals, around `idle`, fed CircleX / CircleZ (the agent's local velocity, m/s). Each walk sits at
+        // its own root velocity on this body (`bodyScale`: Animator.humanScale times the model's scale) times the state's
+        // `stateSpeed`, so a sidestep between a forward and a backward diagonal keeps the feet planted. Returns the tree
+        // and the pure sideways speed it plays without slip, for Enemy.circleSpeed.
+        public static (BlendTree tree, float sideSpeed) CircleTree(AnimatorController controller, Motion idle, float bodyScale, float stateSpeed)
+        {
+            EnsureParameter(controller, "CircleX", AnimatorControllerParameterType.Float);
+            EnsureParameter(controller, "CircleZ", AnimatorControllerParameterType.Float);
+            var tree = new BlendTree
+            {
+                name = "Circle",
+                blendType = BlendTreeType.FreeformDirectional2D,
+                blendParameter = "CircleX",
+                blendParameterY = "CircleZ",
+                hideFlags = HideFlags.HideInHierarchy,
+            };
+            AssetDatabase.AddObjectToAsset(tree, controller);
+
+            var children = new List<ChildMotion> { new ChildMotion { motion = idle, position = Vector2.zero, timeScale = 1f } };
+            float side = 0f;
+            int sides = 0;
+            foreach (string name in new[] { "walk-forwards", "walk-backwards", "walk-forward-left", "walk-forward-right", "walk-backwards-left", "walk-backwards-right" })
+            {
+                AnimationClip clip = FindClip(PlayerClips + name + ".fbx", name);
+                Vector2 velocity = RootVelocity(clip) * bodyScale * stateSpeed;
+                children.Add(new ChildMotion { motion = clip, position = velocity, timeScale = 1f });
+                if (name.Contains("left") || name.Contains("right"))
+                {
+                    side += Mathf.Abs(velocity.x);
+                    sides++;
+                }
+            }
+
+            tree.children = children.ToArray();
+            return (tree, sides > 0 ? side / sides : 1f);
+        }
+
+        // A clip's root travel per second in its own frame (x right, z forward), unscaled.
+        public static Vector2 RootVelocity(AnimationClip clip)
+        {
+            AnimationCurve x = null;
+            AnimationCurve z = null;
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (binding.propertyName == "RootT.x")
+                    x = AnimationUtility.GetEditorCurve(clip, binding);
+                else if (binding.propertyName == "RootT.z")
+                    z = AnimationUtility.GetEditorCurve(clip, binding);
+            }
+
+            if (x == null || z == null)
+                return Vector2.zero;
+            return new Vector2(x.Evaluate(clip.length) - x.Evaluate(0f), z.Evaluate(clip.length) - z.Evaluate(0f)) / clip.length;
+        }
+
+        // Sets Enemy.circleSpeed on a prefab to what its Circle tree plays without slip.
+        public static void SetCircleSpeed(string prefabPath, float speed)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            root.GetComponent<Enemy>().circleSpeed = Mathf.Round(speed * 100f) / 100f;
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        // Animator.humanScale times the model's own scale, from a temporary instance of the prefab.
+        public static float BodyScale(string prefabPath)
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath));
+            instance.hideFlags = HideFlags.HideAndDontSave;
+            Animator animator = instance.GetComponentInChildren<Animator>();
+            float scale = animator.humanScale * animator.transform.lossyScale.y;
+            Object.DestroyImmediate(instance);
+            return scale;
+        }
+
         // Drops blend trees left in the controller asset by an earlier build.
         public static void RemoveBlendTrees(AnimatorController controller)
         {

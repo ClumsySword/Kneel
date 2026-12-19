@@ -34,6 +34,13 @@ public class ChaseState_AshenFootman : EnemyState
             return;
         }
 
+        // No turn to fight yet: wait on the ring (HoldState).
+        if (ashenFootman.MayEngage() == false)
+        {
+            stateMachine.ChangeState(ashenFootman.holdState);
+            return;
+        }
+
         // In range: stop and turn to the player, and only start the attack once facing them.
         if (ashenFootman.PlayerInAttackRange())
         {

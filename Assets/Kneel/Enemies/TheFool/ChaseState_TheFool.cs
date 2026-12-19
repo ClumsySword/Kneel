@@ -26,6 +26,13 @@ public class ChaseState_TheFool : EnemyState
     {
         base.Update();
 
+        // No turn to fight yet: wait on the ring (HoldState).
+        if (TheFool.MayEngage() == false)
+        {
+            stateMachine.ChangeState(TheFool.holdState);
+            return;
+        }
+
         // In range: stop and turn to the player, and only start the attack once facing them.
         if (TheFool.PlayerInAttackRange())
         {

@@ -84,6 +84,10 @@ public class TheFool : Enemy, IDamageable, IParryable, IStaggerable
     public MoveState_TheFool moveState { get; private set; }
     public NoticeState_TheFool noticeState { get; private set; }
     public ChaseState_TheFool chaseState { get; private set; }
+
+    public override EnemyState EngageState => chaseState;
+    public override EnemyState RestState => idleState;
+
     public AttackState_TheFool attackState { get; private set; }
     public RecoveryState_TheFool recoveryState { get; private set; }
     public HitState_TheFool hitState { get; private set; }

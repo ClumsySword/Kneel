@@ -2909,6 +2909,10 @@ MonoBehaviour:
   moveSpeed: 1.2
   chaseSpeed: 2
   turnSpeed: 3
+  engageWeight: 2
+  rangedEngagement: 0
+  holdRadius: 5.5
+  circleSpeed: 1
   patrolPoints:
   - {fileID: 1966412366436816321}
   - {fileID: 3509744955045973370}

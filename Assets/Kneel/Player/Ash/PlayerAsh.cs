@@ -560,6 +560,8 @@ public class PlayerAsh : MonoBehaviour
                     point = chest,
                     direction = direction.normalized,
                     source = ash.gameObject,
+                    // Falling ash can't be turned aside (it gets past the Footman's parry).
+                    unparryable = true,
                 });
 
                 if (damageable is IForceStaggerable staggerable)

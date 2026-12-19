@@ -136,6 +136,14 @@ public class PlayerShieldPose : MonoBehaviour
             ApplyBash(s, ref offset);
         }
 
+        // Tired (in a fight, under half stamina): the raised shield sags and tips forward.
+        if (combat.Stamina != null)
+        {
+            float sag = Mathf.Clamp01(combat.Stamina.Strain * 2f - 1f);
+            offset.y -= s.staminaGuardSag * sag;
+            tilt -= s.staminaGuardSagTilt * sag;
+        }
+
         // Swing the guard round the body toward the aim, keeping its height.
         Quaternion yawRotation = Quaternion.Euler(0f, yaw, 0f);
         Vector3 flat = yawRotation * new Vector3(offset.x, 0f, offset.z);

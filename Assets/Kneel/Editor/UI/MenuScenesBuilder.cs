@@ -649,6 +649,42 @@ namespace Kneel.EditorTools
             return controls;
         }
 
+        // The pause menu's Journal: the found documents by level on the left, the selected one on the right.
+        private static JournalPanel MakeJournal(MenuAssets a, Transform parent, float drop)
+        {
+            RectTransform panel = Stretch(Rect("Journal", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero));
+            var group = panel.gameObject.AddComponent<CanvasGroup>();
+            MakePanelTitle(a, panel, "JOURNAL", -100f - drop);
+
+            const float fade = 24f;
+            RectTransform viewport = Rect("Viewport", panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-400f, -200f + fade - drop), new Vector2(720f, 680f), new Vector2(0.5f, 1f));
+            viewport.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(0, (int)fade);
+            RectTransform rows = Rect("Rows", viewport, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(660f, 0f), new Vector2(0.5f, 1f));
+            MenuGlow glow = MakeGlow(a, rows, 50f);
+            var selection = rows.gameObject.AddComponent<SelectionGroup>();
+            Wire(selection, ("glow", glow));
+
+            TMP_Text header = Text("HeaderTemplate", rows, a.title, 22f, HeaderColor, TextAlignmentOptions.BottomLeft, "HEADER");
+            header.characterSpacing = 12f;
+            Place(header.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(660f, 40f));
+            MenuItemView row = MakeItem<MenuItemView>(a, rows, "RowTemplate", "ENTRY", new Vector2(660f, 38f), 27f);
+            row.Label.alignment = TextAlignmentOptions.Left;
+            row.Label.characterSpacing = 3f;
+            Place(row.Label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(24f, 0f), new Vector2(612f, 38f));
+            MenuItemView back = MakeItem<MenuItemView>(a, rows, "Back", "BACK", new Vector2(400f, 38f), 30f);
+
+            TMP_Text empty = Text("Empty", panel, a.body, 26f, FooterColor, TextAlignmentOptions.Center, "Nothing written has been found yet.");
+            empty.fontStyle = FontStyles.Italic;
+            Place(empty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(380f, 0f), new Vector2(800f, 40f));
+            RectTransform document = Rect("Document", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(390f, -40f), new Vector2(800f, 760f));
+
+            var journal = panel.gameObject.AddComponent<JournalPanel>();
+            Wire(journal, ("group", group), ("selection", selection), ("rowContainer", rows), ("rowTemplate", row),
+                ("headerTemplate", header), ("backButton", back), ("documentArea", document), ("emptyLabel", empty),
+                ("rowHeight", 40f), ("headerHeight", 54f), ("viewport", viewport), ("edgePadding", fade));
+            return journal;
+        }
+
         private static LevelsPanel MakeLevels(MenuAssets a, Transform parent)
         {
             RectTransform panel = Stretch(Rect("Levels", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero));
@@ -787,6 +823,7 @@ namespace Kneel.EditorTools
 
             OptionsPanel options = MakeOptions(a, canvasGo.transform);
             ControlsPanel controls = MakeControls(a, canvasGo.transform, 30f);
+            JournalPanel journal = MakeJournal(a, canvasGo.transform, 30f);
             ConfirmDialog dialog = MakeDialog(a, canvasGo.transform);
 
             // After the dialog, so the hints stay readable over its dim.
@@ -797,7 +834,7 @@ namespace Kneel.EditorTools
             Wire(pause,
                 ("canvas", canvas), ("rootGroup", rootGroup), ("dim", dim), ("listGroup", listGroup), ("listContainer", list),
                 ("itemTemplate", itemTemplate), ("listSelection", listSelection), ("dialog", dialog), ("options", options),
-                ("controls", controls), ("locationLabel", location), ("playtimeLabel", playtime), ("hints", hints),
+                ("controls", controls), ("journal", journal), ("locationLabel", location), ("playtimeLabel", playtime), ("hints", hints),
                 ("ownEventSystem", events.GetComponent<EventSystem>()));
 
             CheckFonts(a);

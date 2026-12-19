@@ -67,10 +67,17 @@ public class HollowArcher : Enemy, IDamageable, IStaggerable
     // Seconds the player has to stay out of his aggression range before he walks back to his post.
     public float giveUpTime = 4f;
 
+    // Closer than this, he backs off (within his post) before he shoots: an archer keeps his distance.
+    public float backOffDistance = 3.5f;
+
     public IdleState_HollowArcher idleState { get; private set; }
     public MoveState_HollowArcher moveState { get; private set; }
     public RecoveryState_HollowArcher recoveryState { get; private set; }
     public ChaseState_HollowArcher chaseState { get; private set; }
+
+    public override EnemyState EngageState => chaseState;
+    public override EnemyState RestState => idleState;
+
     public AttackState_HollowArcher attackState { get; private set; }
     public HitState_HollowArcher hitState { get; private set; }
     public StaggerState_HollowArcher staggerState { get; private set; }

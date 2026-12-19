@@ -54,13 +54,15 @@ public abstract class MasterBody : Enemy, IHallBoss
     }
 
     // The hall's hazards look for him (HallActors).
-    protected virtual void OnEnable()
+    protected override void OnEnable()
     {
+        base.OnEnable();
         HallActors.Bosses.Add(this);
     }
 
-    protected virtual void OnDisable()
+    protected override void OnDisable()
     {
+        base.OnDisable();
         HallActors.Bosses.Remove(this);
     }
 

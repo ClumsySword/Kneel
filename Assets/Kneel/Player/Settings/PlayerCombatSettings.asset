@@ -381,7 +381,7 @@ MonoBehaviour:
   bashLean: 15
   bashLunge: 0.5
   bashRadius: 0.55
-  bashDamage: 5
+  bashDamage: 0
   bashPoiseDamage: 25
   bashShake: 0.12
   potionHeal: 40

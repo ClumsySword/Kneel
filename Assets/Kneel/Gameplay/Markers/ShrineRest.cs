@@ -3,9 +3,10 @@ using Kneel.Core;
 using TMPro;
 using UnityEngine;
 
-// A shrine Kael can rest at (every level's shrines): within reach, "E to Rest" over it; Interact kneels him for a
-// moment, heals him, saves the shrine (SaveFlags "<level>.<id>", and SaveData.lastShrine), and puts the level's
-// resettable things back. Only the Last Shrine (L5's Shrine C, The Master.md §11) also refills his potions: the
+// A shrine Kael can rest at (every level's shrines). Each starts cold (owner, 2026-12-15): within reach, "E to
+// Kindle" over it, and Interact has him hold his lantern to it while a spark crosses and the fire catches (ShrineFire;
+// he stands, he doesn't kneel). Kindling or resting at a lit one ("E to Rest") heals him, saves the shrine (SaveFlags
+// "<level>.<id>", which also keeps it lit, and SaveData.lastShrine), and puts the level's resettable things back. Only the Last Shrine (L5's Shrine C, The Master.md §11) also refills his potions: the
 // others are checkpoints, and potions are found in the world. Once it's the last shrine rested at, a reload of the
 // level (the death screen's Restart, Continue) puts Kael in front of it instead of at the level's start.
 public class ShrineRest : MonoBehaviour
@@ -13,6 +14,7 @@ public class ShrineRest : MonoBehaviour
     // The flag saved when rested at ("L5.ShrineC").
     public string flag = "L5.ShrineC";
     public float reach = 2.6f;
+    // Unused since shrines are kindled instead of knelt at (kept for the scenes that set it).
     public float kneelTime = 2.2f;
     // Fill the belt on resting. Only the Last Shrine does.
     public bool refillPotions = false;
@@ -20,8 +22,16 @@ public class ShrineRest : MonoBehaviour
     public float respawnOut = 2.2f;
     public Vector3 respawnFacing = Vector3.forward;
     public string labelFormat = "{0} to Rest";
+    public string kindleFormat = "{0} to Kindle";
 
     public bool Rested { get; private set; }
+
+    // Lit: kindled, now or on an earlier visit (its flag).
+    public bool Lit => fire != null && fire.HasArt ? fire.Lit : SaveFlags.Has(flag);
+
+    public ShrineFire Fire => fire;
+
+    private ShrineFire fire;
 
     // Raised when Kael rests here.
     public event System.Action OnRested;
@@ -51,6 +61,8 @@ public class ShrineRest : MonoBehaviour
     private void Start()
     {
         player = FindAnyObjectByType<PlayerCombat>();
+        fire = ShrineFire.Attach(this);
+        fire.SetLit(SaveFlags.Has(flag));
         // Arriving through the seam from the level before, he stays where the seam put him.
         if (player != null && IsRespawnShrine() && LevelTransition.IsArriving == false)
             PlaceAtShrine(player);
@@ -93,7 +105,7 @@ public class ShrineRest : MonoBehaviour
 
     private void TryRest()
     {
-        if (InReach == false || player.IsKneeling || player.IsRestricted)
+        if (InReach == false || player.IsKneeling || player.IsRestricted || player.IsInCommittedAction)
             return;
         Rest();
     }
@@ -103,9 +115,26 @@ public class ShrineRest : MonoBehaviour
         if (player == null)
             player = FindAnyObjectByType<PlayerCombat>();
 
-        // He kneels at it, as he will at the end.
-        player.ForceKneel(kneelTime);
-        Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.ShrineRest, transform.position + Vector3.up);
+        // He stands at it and offers it his lantern's flame: the spark crosses and it catches (or, lit, flares).
+        bool kindling = fire != null && fire.HasArt && fire.Lit == false;
+        ShrineFX fx = Resources.Load<ShrineFX>("ShrineFX");
+        float hold = fx != null ? (kindling ? fx.kindleHold : fx.restHold) : 1f;
+        player.Restrict(hold, 0f);
+        var movement = player.GetComponent<PlayerMovement>();
+        if (movement != null)
+            StartCoroutine(FaceShrine(movement, hold));
+        if (fire != null && fire.HasArt)
+        {
+            if (kindling)
+                fire.Kindle(player);
+            else
+                fire.Flare(player);
+        }
+        else
+        {
+            Kneel.Audio.Sfx.Play(Kneel.Audio.SfxId.ShrineRest, transform.position + Vector3.up);
+        }
+
         Health health = player.GetComponent<Health>();
         if (health != null)
             health.SetMax(health.Max, true);
@@ -119,7 +148,8 @@ public class ShrineRest : MonoBehaviour
         // over the state he carried into it).
         string scene = gameObject.scene.name;
         CarriedState rested = CarriedStates.Capture(player.gameObject, scene);
-        if (SaveServices.Current.Load() != null)
+        // (Not in the dev tools' flag sandbox, which leaves the save alone.)
+        if (SaveFlags.Sandbox == null && SaveServices.Current.Load() != null)
         {
             SaveServices.Update(data =>
             {
@@ -131,6 +161,25 @@ public class ShrineRest : MonoBehaviour
         FindAnyObjectByType<Kneel.Hazards.LevelReset>()?.ResetAll();
         Rested = true;
         OnRested?.Invoke();
+    }
+
+    // Turns him to the brazier at his own turn rate for the hold, standing still.
+    private System.Collections.IEnumerator FaceShrine(PlayerMovement movement, float seconds)
+    {
+        Vector3 target = fire != null && fire.HasArt ? fire.FlamePoint : transform.position;
+        Vector3 facing = Vector3.ProjectOnPlane(target - movement.transform.position, Vector3.up);
+        if (facing.sqrMagnitude < 0.0001f)
+            yield break;
+        movement.scriptedMove = Vector3.zero;
+        movement.scriptedFacing = facing.normalized;
+        float until = Time.time + seconds;
+        while (Time.time < until && movement != null && movement.scriptedFacing == facing.normalized)
+            yield return null;
+        if (movement != null && movement.scriptedFacing == facing.normalized)
+        {
+            movement.scriptedMove = null;
+            movement.scriptedFacing = null;
+        }
     }
 
     private void BuildPrompt()
@@ -160,7 +209,7 @@ public class ShrineRest : MonoBehaviour
     {
         bool show = InReach && player.IsKneeling == false && player.IsRestricted == false;
         if (show && alpha <= 0f)
-            text.text = string.Format(labelFormat, KeybindService.KeyFor("Interact"));
+            text.text = string.Format(Lit ? labelFormat : kindleFormat, KeybindService.KeyFor("Interact"));
         alpha = Mathf.MoveTowards(alpha, show ? 1f : 0f, Time.unscaledDeltaTime / 0.12f);
         Camera cam = Camera.main;
         Vector3 screen = cam != null ? cam.WorldToScreenPoint(transform.position + Vector3.up * 2.2f) : Vector3.zero;

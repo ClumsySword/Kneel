@@ -47,6 +47,26 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     public float chaseSpeed;
     public float turnSpeed;
 
+    [Header("Engagement")]
+    // Share of EngagementDirector's budget this enemy takes while it fights Kael (a Footman 1, the Brute and the Fool
+    // 2). Without one a melee enemy circles in HoldState.
+    public float engageWeight = 1f;
+
+    // Archers: shares come from the ranged budget, and they never circle.
+    public bool rangedEngagement = false;
+
+    // How far from Kael it circles while it waits for a share of the fight.
+    public float holdRadius = 4.5f;
+
+    // How fast it walks round the ring (m/s).
+    public float circleSpeed = 1.1f;
+
+    public HoldState holdState { get; private set; }
+
+    // The type's chase (where a turn starts) and idle (where it goes when Kael leaves). HoldState uses them.
+    public virtual EnemyState EngageState => null;
+    public virtual EnemyState RestState => null;
+
     [SerializeField]
     private Transform[] patrolPoints;
     private int currentPatrolIndex;
@@ -82,12 +102,19 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     protected virtual void Awake()
     {
         stateMachine = new EnemyStateMachine();
-
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponent<Animator>();
+        bool strafes = HasParameter(anim, "Circle");
+        holdState = new HoldState(this, stateMachine, strafes ? "Circle" : "Move", strafes);
         health = GetComponent<Health>();
         health.OnDepleted += OnHealthDepleted;
         health.OnDamaged += _ => Kneel.Audio.EnemyAudio.Hurt(this);
+        // Struck while waiting its turn: it fights back now.
+        health.OnDamaged += _ =>
+        {
+            if (stateMachine.currentState == holdState)
+                EngagementDirector.ForceTurn(this);
+        };
         lastStepPosition = transform.position;
         poise.Reset();
 
@@ -114,6 +141,17 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
     {
         InitializePatrolPoints();
     }
+
+    protected virtual void OnEnable() => CombatPresence.Register(this);
+
+    protected virtual void OnDisable()
+    {
+        CombatPresence.Unregister(this);
+        EngagementDirector.Release(this);
+    }
+
+    // Asks for a turn to fight. Ranged enemies ask for one before each shot, from their own budget.
+    public bool MayEngage() => EngagementDirector.Request(this);
 
     protected virtual void Update()
     {
@@ -261,6 +299,19 @@ public class Enemy : MonoBehaviour, IBlindable, IForceStaggerable
         );
 
         return Quaternion.Euler(currentEulerAngles.x, yRotation, currentEulerAngles.z);
+    }
+
+    private static bool HasParameter(Animator animator, string name)
+    {
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return false;
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        {
+            if (parameter.name == name)
+                return true;
+        }
+
+        return false;
     }
 
     public bool IsFacing(Vector3 target)

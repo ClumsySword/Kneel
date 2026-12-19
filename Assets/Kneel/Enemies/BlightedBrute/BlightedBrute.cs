@@ -77,6 +77,10 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
     public NoticeState_BlightedBrute noticeState { get; private set; }
     public RecoveryState_BlightedBrute recoveryState { get; private set; }
     public ChaseState_BlightedBrute chaseState { get; private set; }
+
+    public override EnemyState EngageState => chaseState;
+    public override EnemyState RestState => idleState;
+
     public AttackState_BlightedBrute attackState { get; private set; }
     public AttackState_BlightedBrute chopState { get; private set; }
     public AttackState_BlightedBrute spinState { get; private set; }
@@ -138,7 +142,7 @@ public class BlightedBrute : Enemy, IDamageable, IParryable, IStaggerable
         // The body clips are a bare-handed creature's: the arms carry the cleavers while he stands, walks or gets his
         // breath back.
         EnemyState state = stateMachine.currentState;
-        anim.SetBool(HoldId, state == idleState || state == moveState || state == chaseState || state == recoveryState);
+        anim.SetBool(HoldId, state == idleState || state == moveState || state == chaseState || state == recoveryState || state == holdState);
         UpdateSpeedParameter();
     }
 

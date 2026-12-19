@@ -34,6 +34,18 @@ public class BlockState_AshenFootman : EnemyState
         ashenFootman.transform.rotation = ashenFootman.FaceTarget(ashenFootman.player.position);
 
         if (stateTimer < 0)
+        {
+            // A parry is answered at once, while the striker is still reeling.
+            if (ashenFootman.RiposteDue && ashenFootman.PlayerInAttackRange() && ashenFootman.CanStartAttack)
+            {
+                ashenFootman.RiposteDue = false;
+                EngagementDirector.ForceTurn(ashenFootman);
+                stateMachine.ChangeState(ashenFootman.NextAttack());
+                return;
+            }
+
+            ashenFootman.RiposteDue = false;
             stateMachine.ChangeState(ashenFootman.chaseState);
+        }
     }
 }

@@ -39,6 +39,7 @@ namespace Kneel.UI
 
             closed = onClosed;
             IsOpen = true;
+            OnOpening();
             StartCoroutine(OpenRoutine());
         }
 
@@ -55,6 +56,11 @@ namespace Kneel.UI
         }
 
         protected virtual void OnClosing()
+        {
+        }
+
+        // Before the page fades in and picks its first selection (the Journal rebuilds its list here).
+        protected virtual void OnOpening()
         {
         }
 
