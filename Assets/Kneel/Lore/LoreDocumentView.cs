@@ -104,6 +104,11 @@ namespace Kneel.Lore
                 margin.x = 0.16f;
             if (banner)
                 margin = new Vector4(0.13f, 0.14f, 0.13f, 0.24f);
+            // The field note's burnt corner (Lore_FieldNote.png) takes the lower right: its hole and charred rim start
+            // 60% of the way down at the right edge and cut across to 86% down at half the width, so the writing stays
+            // on the clean paper above it.
+            if (shown.prop == "corpse_note")
+                margin = new Vector4(0.12f, 0.09f, 0.12f, 0.43f);
             foreach (TextMeshProUGUI t in new[] { body, bodyShade })
             {
                 RectTransform r = t.rectTransform;
@@ -222,7 +227,7 @@ namespace Kneel.Lore
         {
             float aspect = sprite != null ? sprite.rect.width / sprite.rect.height : 0.75f;
             // Short cut inscriptions sit on a smaller stone; long writing on a full page.
-            float height = e.prop == "corpse_note" ? 700f : 840f;
+            float height = 840f;
             if (aspect > 1f)
             {
                 float width = e.IsCut && e.body.Length < 200 ? 860f : 1060f;

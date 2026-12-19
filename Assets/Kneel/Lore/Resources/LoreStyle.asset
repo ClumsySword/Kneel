@@ -27,5 +27,18 @@ MonoBehaviour:
   revealSoftness: 14
   glintMaterial: {fileID: 2100000, guid: 0a45aef16a136b04eadf74c71edddffe, type: 2}
   glintColor: {r: 1, g: 0.86, b: 0.6, a: 1}
-  glintInterval: 3.2
+  glintInterval: 1.8
+  glintSize: 0.24
+  moteMaterial: {fileID: 2100000, guid: 1e89a07990b5660f0bcd07ef1fe8f52f, type: 2}
+  moteRate: 9
+  moteSize: 0.2
+  moteRise: 0.45
+  moteLifetime: 2.4
+  moteBrightness: 2.4
+  poolRadius: 0.9
+  poolStrength: 0.7
+  poolPeriod: 2.4
+  beamHeight: 1.7
+  beamWidth: 0.35
+  beamStrength: 0.8
   reach: 1.8

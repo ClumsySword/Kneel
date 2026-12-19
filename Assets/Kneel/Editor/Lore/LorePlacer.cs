@@ -48,7 +48,24 @@ namespace Kneel.EditorTools
             { "grave2", "Assets/SyntyStudios/PolygonKnights/Prefabs/Props/SM_Prop_Gravestone_02.prefab" },
             { "statuebase", "Assets/SyntyStudios/PolygonKnights/Prefabs/Props/SM_Prop_Statue_Base_01.prefab" },
             { "roadsign", "Assets/SyntyStudios/PolygonAdventure/Prefabs/Props/SM_Prop_RoadSign_01.prefab" },
+            // What a carving or a scratched mark is cut into when the level has nothing of its own there.
+            { "plinth", "Assets/SyntyStudios/PolygonKnights/Prefabs/Props/SM_Prop_Plinth_01.prefab" },
+            { "plank", "Assets/SyntyStudios/PolygonPrototype/Prefabs/Props/SM_Prop_WoodPlank_01.prefab" },
         };
+
+        // The small ones are made a little bigger, so they read from the camera's height (a 40 cm paper is about
+        // 40 px on a 1080p screen, and a crumpled one next to a stone is lost).
+        private static readonly Dictionary<string, float> PropScale = new Dictionary<string, float>
+        {
+            { "paper", 1.3f }, { "paper3", 1.3f }, { "crumpled", 1.4f },
+            { "scroll", 1.6f }, { "scroll2", 1.6f },
+            { "book", 1.2f }, { "book2", 1.2f }, { "book3", 1.2f },
+        };
+
+        // How far a prop's underside stands above the surface: flat papers are a single plane, which z-fights with
+        // the floor at 0, so they float 2.5 cm; the rest sit 4 mm in.
+        private const float FlatLift = 0.025f;
+        private const float SolidLift = 0.004f;
 
         // Props big enough to walk into keep their colliders (on Obstacles); the small ones lose theirs.
         private static readonly HashSet<string> Solid = new HashSet<string> { "grave", "grave2", "statuebase", "roadsign" };
@@ -69,9 +86,15 @@ namespace Kneel.EditorTools
             public float reach;
             // Brought onto the walkable ground (the NavMesh's nearest point) when the spot is off it.
             public bool snap;
+            // Overrides the prop's scale (0 keeps PropScale's, or 1).
+            public float scale;
+            // The anchor itself is what the writing is on (no prop): the fragment names it as its carrier.
+            public bool carrier;
 
-            public Spot(string id, string anchor, Vector3 offset, string prop, float yaw = 0f, float prompt = 0.6f, float reach = 0f, bool snap = false)
+            public Spot(string id, string anchor, Vector3 offset, string prop, float yaw = 0f, float prompt = 0.6f, float reach = 0f, bool snap = false, float scale = 0f, bool carrier = false)
             {
+                this.scale = scale;
+                this.carrier = carrier;
                 this.snap = snap;
                 this.id = id;
                 this.anchor = anchor;
@@ -93,33 +116,33 @@ namespace Kneel.EditorTools
             new[]
             {
                 // Cut into the back of the altar the relic sits on, away from where he wakes.
-                new Spot("L1_01", "@L1_Mon_Altar_Stone", V(0f, 0f, -2.3f), null, 0f, 0.9f),
+                new Spot("L1_01", "@L1_Mon_Altar_Stone", V(0f, 0f, -2.25f), "plinth", 0f, 0.9f, 0f, false, 0.45f),
                 // The porter's book, dropped in the passage by the outer door.
                 new Spot("L1_02", "@OuterDoor", V(4f, 0f, -3.2f), "book3", 35f),
                 // Piers' orders, on the guard who held the inner door.
                 new Spot("L1_03", "L1_Mon_Guard", V(1.1f, 0f, 0.4f), "paper", -20f),
                 // The Second Foot's colours, fallen outside the monastery.
-                new Spot("L1_04", "L1_Lore_FallenBanner", V(0f, 0f, 0f), null, 0f, 0.7f),
+                new Spot("L1_04", "L1_Lore_FallenBanner", V(0f, 0f, 0f), null, 0f, 0.7f, 0f, false, 0f, true),
                 // The company roll, behind an overturned cart off the road.
-                new Spot("L1_05", null, V(9.7f, 0f, 184.9f), "crumpled", 70f),
+                new Spot("L1_05", null, V(4.6f, 0f, 182.4f), "crumpled", 70f),
                 // The scouts' stone, in the lee of the fallen watchtower.
-                new Spot("L1_06", "L1_CollapsedWatchtower", V(-4.5f, 0f, -3.5f), "grave2", 160f, 1.0f),
+                new Spot("L1_06", null, V(-0.4f, 0f, 332.7f), "grave2", 160f, 1.0f),
                 // Tobin's report, in the ditch beside the north road near its end.
-                new Spot("L1_07", "@ExitRoad", V(-7.5f, 0f, -12f), "crumpled", 10f),
+                new Spot("L1_07", null, V(1.5f, 0f, 361.7f), "crumpled", 10f),
             },
             // L2: Wenlow.
             new[]
             {
                 // Children's heights, marked on the scorched doorframe.
-                new Spot("L2_01", "L2_Lore_ScorchedDoorframe", V(0f, 0f, -1.2f), null, 0f, 1.3f, 0f, true),
+                new Spot("L2_01", "L2_Lore_ScorchedDoorframe", V(0f, 0f, -4f), null, 0f, 1.3f, 0f, false, 0f, true),
                 // The moot's notice, left at the dry well.
                 new Spot("L2_02", "Lore_Well", V(0f, 0f, 0f), "paper3", 25f),
                 // The letter kept for a carter, behind a house near the edge of the village.
                 new Spot("L2_03", "Lot_9_L2_RuinedHouse_B", V(-2f, 0f, -5f), "crumpled", 120f),
                 // Bet's lines, by the fallen church's door.
-                new Spot("L2_04", "L2_CollapsedChurch", V(13.5f, 0f, -1.5f), "paper", 60f),
+                new Spot("L2_04", null, V(17.3f, 4f, -11.8f), "paper", 60f),
                 // The forge's ledger, in a burned house.
-                new Spot("L2_05", "Lot_14_SM_Bld_House_RoomTall_01", V(2.2f, 0f, 2.5f), "book", 15f),
+                new Spot("L2_05", null, V(-11f, 0f, -49.5f), "book", 15f),
                 // Prayers on the back of the crossroads post.
                 new Spot("L2_06", "FB_CrossroadsNorth", V(2f, 0f, -4.6f), "roadsign", 200f, 1.2f),
                 // The reeve's count, on a body in the alley the debris shut.
@@ -141,21 +164,21 @@ namespace Kneel.EditorTools
                 // Do not come: dropped on the causeway.
                 new Spot("L3_06", "F32 Causeway", V(-0.8f, 0f, -4f), "crumpled", 75f),
                 // The sacking on the yard gibbet.
-                new Spot("L3_07", "Gibbet_Yard_West", V(0f, 0f, -1.6f), null, 0f, 1.6f),
+                new Spot("L3_07", "Gibbet_Yard_West", V(0f, 0f, -1.6f), null, 0f, 1.6f, 0f, false, 0f, true),
             },
             // L4: the stronghold.
             new[]
             {
                 // Chalk on the coffin lids at the lookout.
-                new Spot("L4_01", "Coffins_Lookout", V(1.9f, 0f, 1.4f), null, 0f, 0.9f),
+                new Spot("L4_01", "Coffins_Lookout", V(1.9f, 0f, 1.4f), null, 0f, 0.9f, 0f, false, 0f, true),
                 // The mark the company formed on, cut in the mustering yard.
-                new Spot("L4_02", "Rack_Muster_2", V(2.6f, 0f, 0f), null, 0f, 0.4f),
+                new Spot("L4_02", "Rack_Muster_2", V(2.6f, 0f, 0f), "plinth", 0f, 0.8f, 0f, false, 0.4f),
                 // Scratched in the last cell.
-                new Spot("L4_03", "F05c Cells", V(-5.2f, 0f, 3.6f), null, 0f, 1.1f, 0f, true),
+                new Spot("L4_03", "F05c Cells", V(-5.2f, 0f, 3.6f), "plank", 20f, 0.5f, 0f, true, 0.5f),
                 // The tribunal's roll, at the foot of the gallows.
                 new Spot("L4_04", "Gallows", V(0f, 0f, -7.6f), "scroll", 20f, 0.6f, 0f, true),
                 // The scout's book, in the gatehouse's east tower.
-                new Spot("L4_05", "L4_TowerShell", V(0f, 0f, 0f), "book3", 140f, 0.6f, 0f, true),
+                new Spot("L4_05", null, V(47f, 0f, -22.5f), "book3", 140f, 0.6f),
                 // The letter from below ground, in the crypt.
                 new Spot("L4_06", "Crypt", V(0f, 0f, 0f), "paper", 10f),
                 // The infirmary register, on a pew in the garth.
@@ -260,7 +283,9 @@ namespace Kneel.EditorTools
                 fragment.promptOffset = new Vector3(0f, spot.prompt, 0f);
                 fragment.reachOverride = spot.reach;
                 if (spot.prop != null)
-                    AddProp(go.transform, spot.prop);
+                    AddProp(go.transform, spot.prop, spot.scale > 0f ? spot.scale : PropScale.TryGetValue(spot.prop, out float scale) ? scale : 1f);
+                else if (spot.carrier && anchor != null)
+                    fragment.carrier = anchor.gameObject;
 
                 bool onNav = NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas);
                 float navFlat = onNav ? Vector3.ProjectOnPlane(hit.position - position, Vector3.up).magnitude : -1f;
@@ -319,12 +344,13 @@ namespace Kneel.EditorTools
             return "NONE";
         }
 
-        private static void AddProp(Transform parent, string key)
+        private static void AddProp(Transform parent, string key, float scale)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Props[key]);
             var prop = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             prop.transform.localPosition = Vector3.zero;
             prop.transform.localRotation = Quaternion.identity;
+            prop.transform.localScale = Vector3.one * scale;
             PrefabUtility.UnpackPrefabInstance(prop, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             bool solid = Solid.Contains(key);
             foreach (Collider c in prop.GetComponentsInChildren<Collider>())
@@ -337,6 +363,18 @@ namespace Kneel.EditorTools
 
             foreach (Renderer r in prop.GetComponentsInChildren<Renderer>())
                 r.shadowCastingMode = solid ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Lay it on the surface by its underside, not its pivot: the crumpled paper's mesh hangs 4-17 cm below
+            // its origin (it sank into the ground), and a flat paper is one plane that z-fights with the floor.
+            Renderer[] renderers = prop.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                Bounds b = renderers[0].bounds;
+                foreach (Renderer r in renderers)
+                    b.Encapsulate(r.bounds);
+                float lift = b.size.y < 0.03f ? FlatLift : SolidLift;
+                prop.transform.position += Vector3.up * (parent.position.y + lift - b.min.y);
+            }
         }
     }
 }
